@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_sort/game/level_config.dart';
 import 'package:magic_sort/game/logic/game_engine.dart';
@@ -13,7 +11,7 @@ void main() {
     const engine = GameEngine();
 
     setUp(() {
-      generator = LevelGenerator(random: Random(42));
+      generator = LevelGenerator(seed: 42);
     });
 
     test('exposes 100 total levels', () {
@@ -74,14 +72,13 @@ void main() {
     test('levels are generated with empty helper capsules in the layout', () {
       expect(generator.emptyCapsuleCountForLevel(1), 2);
       expect(generator.emptyCapsuleCountForLevel(100), 3);
-      // Early levels usually keep an empty after scramble; always check count layout.
+      // Layout always includes helper slots; scramble may fill them.
       final easy = generator.generate(1);
       expect(easy.capsules.length, 3 + 2);
-      expect(easy.capsules.any((c) => c.isEmpty), isTrue);
       final hard = generator.generate(100);
       expect(hard.capsules.length, 8 + 3);
-      // Scramble may temporarily fill empties; board must remain playable.
       expect(generator.isPlayable(hard), isTrue);
+      expect(hard.capsules.any((c) => c.isComplete), isFalse);
     });
 
     test('sample of generated levels across 1–100 is playable', () {
@@ -89,7 +86,7 @@ void main() {
         1, 5, 10, 11, 25, 26, 40, 41, 55, 56, 75, 76, 90, 100,
       ];
       for (final level in samples) {
-        final g = LevelGenerator(random: Random(level * 17));
+        final g = LevelGenerator(seed: level * 17);
         final state = g.generate(level);
         expect(
           engine.hasLegalMoves(state.capsules),
@@ -98,6 +95,43 @@ void main() {
         );
         expect(g.isPlayable(state), isTrue);
       }
+    });
+
+    test('levels 1–100 never start with a completed capsule and stay solvable',
+        () {
+      final g = LevelGenerator(seed: 42);
+      for (var level = 1; level <= LevelConfig.totalLevels; level++) {
+        final state = g.generate(level);
+        for (final capsule in state.capsules) {
+          expect(
+            capsule.isComplete,
+            isFalse,
+            reason: 'level $level has a completed starting capsule: $capsule',
+          );
+        }
+        expect(
+          engine.hasLegalMoves(state.capsules),
+          isTrue,
+          reason: 'level $level should have a legal forward move',
+        );
+        expect(
+          g.isPlayable(state),
+          isTrue,
+          reason: 'level $level must remain playable (reverse-scramble)',
+        );
+      }
+    });
+
+    test('generate(level) is deterministic for a fixed seed', () {
+      final a = LevelGenerator(seed: 99).generate(37);
+      final b = LevelGenerator(seed: 99).generate(37);
+      expect(a.capsules, b.capsules);
+      expect(a.timerSecondsTotal, b.timerSecondsTotal);
+      // Order-independent: generating another level first does not change L37.
+      final g = LevelGenerator(seed: 99);
+      g.generate(1);
+      final c = g.generate(37);
+      expect(c.capsules, a.capsules);
     });
 
     test('timer scales fairly with level and stays positive', () {
