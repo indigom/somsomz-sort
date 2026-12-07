@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../game/level_config.dart';
 import '../game/logic/game_engine.dart';
 import '../game/logic/level_generator.dart';
 import '../game/models/game_state.dart';
@@ -85,7 +86,8 @@ class GameController extends ChangeNotifier {
 
   Future<void> onLevelCleared() async {
     final level = _state?.level ?? 1;
-    final unlock = level + 1;
+    // Cap at totalLevels so clearing L100 does not show "해금 101 / 100".
+    final unlock = (level + 1).clamp(1, LevelConfig.totalLevels);
     await _progress.unlockThrough(unlock);
     _maxUnlocked = await _progress.loadMaxUnlocked();
     notifyListeners();

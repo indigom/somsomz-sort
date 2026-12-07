@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../level_config.dart';
+
 /// Persists highest unlocked level locally.
 class ProgressStore {
   static const _keyMaxUnlocked = 'magic_sort_max_unlocked_level';
@@ -7,14 +9,16 @@ class ProgressStore {
 
   Future<int> loadMaxUnlocked() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(_keyMaxUnlocked) ?? defaultUnlocked;
+    final raw = prefs.getInt(_keyMaxUnlocked) ?? defaultUnlocked;
+    return raw.clamp(defaultUnlocked, LevelConfig.totalLevels);
   }
 
   Future<void> unlockThrough(int level) async {
     final prefs = await SharedPreferences.getInstance();
     final current = prefs.getInt(_keyMaxUnlocked) ?? defaultUnlocked;
-    if (level > current) {
-      await prefs.setInt(_keyMaxUnlocked, level);
+    final capped = level.clamp(defaultUnlocked, LevelConfig.totalLevels);
+    if (capped > current) {
+      await prefs.setInt(_keyMaxUnlocked, capped);
     }
   }
 
