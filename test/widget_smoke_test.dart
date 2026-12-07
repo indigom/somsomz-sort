@@ -1,0 +1,27 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:magic_sort/controllers/game_controller.dart';
+import 'package:magic_sort/game/progress/progress_store.dart';
+import 'package:magic_sort/main.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('home screen shows Magic Sort title', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = GameController(progressStore: ProgressStore());
+    await controller.init();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: controller,
+        child: const MagicSortApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Magic Sort'), findsOneWidget);
+    expect(find.text('시작하기'), findsOneWidget);
+  });
+}
