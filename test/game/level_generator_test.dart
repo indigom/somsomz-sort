@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:magic_sort/game/level_config.dart';
 import 'package:magic_sort/game/logic/game_engine.dart';
 import 'package:magic_sort/game/logic/level_generator.dart';
 import 'package:magic_sort/game/models/capsule.dart';
@@ -15,41 +16,79 @@ void main() {
       generator = LevelGenerator(random: Random(42));
     });
 
+    test('exposes 100 total levels', () {
+      expect(LevelConfig.totalLevels, 100);
+      expect(LevelGenerator.totalLevels, 100);
+    });
+
     test('level 1 starts with 3 character types', () {
       expect(generator.typeCountForLevel(1), 3);
       final state = generator.generate(1);
       expect(state.targetLoadCount, 3);
       expect(state.activeTypes.length, 3);
+      expect(state.capsules.length, generator.capsuleCountForLevel(1));
     });
 
-    test('type count grows and caps at 8', () {
-      expect(generator.typeCountForLevel(6), 8);
-      expect(generator.typeCountForLevel(99), CharacterType.maxTypes);
-      final state = generator.generate(10);
-      expect(state.activeTypes.length, CharacterType.maxTypes);
-      expect(state.targetLoadCount, CharacterType.maxTypes);
+    test('type count ramps across bands and caps at 8', () {
+      expect(generator.typeCountForLevel(10), 3);
+      expect(generator.typeCountForLevel(11), 4);
+      expect(generator.typeCountForLevel(26), 5);
+      expect(generator.typeCountForLevel(41), 6);
+      expect(generator.typeCountForLevel(56), 7);
+      expect(generator.typeCountForLevel(76), 8);
+      expect(generator.typeCountForLevel(100), CharacterType.maxTypes);
+      expect(generator.typeCountForLevel(999), CharacterType.maxTypes);
+
+      final late = generator.generate(100);
+      expect(late.activeTypes.length, CharacterType.maxTypes);
+      expect(late.targetLoadCount, CharacterType.maxTypes);
+      expect(late.capsules.length, 8 + 3); // types + empties
+    });
+
+    test('capsule count grows with types and empties', () {
+      expect(generator.capsuleCountForLevel(1), 5); // 3+2
+      expect(generator.capsuleCountForLevel(20), 6); // 4+2
+      expect(generator.capsuleCountForLevel(50), 8); // 6+2
+      expect(generator.capsuleCountForLevel(80), 11); // 8+3
     });
 
     test('each type has exactly 4 characters', () {
-      final state = generator.generate(4);
-      final counts = <CharacterType, int>{};
-      for (final c in state.capsules) {
-        for (final ch in c.characters) {
-          counts[ch] = (counts[ch] ?? 0) + 1;
+      for (final level in [1, 25, 50, 100]) {
+        final state = generator.generate(level);
+        final counts = <CharacterType, int>{};
+        for (final c in state.capsules) {
+          for (final ch in c.characters) {
+            counts[ch] = (counts[ch] ?? 0) + 1;
+          }
+        }
+        for (final entry in counts.entries) {
+          expect(
+            entry.value,
+            Capsule.capacity,
+            reason: 'level $level ${entry.key.name}',
+          );
         }
       }
-      for (final entry in counts.entries) {
-        expect(entry.value, Capsule.capacity, reason: entry.key.name);
-      }
     });
 
-    test('includes empty capsules', () {
-      final state = generator.generate(1);
-      expect(state.capsules.any((c) => c.isEmpty), isTrue);
+    test('levels are generated with empty helper capsules in the layout', () {
+      expect(generator.emptyCapsuleCountForLevel(1), 2);
+      expect(generator.emptyCapsuleCountForLevel(100), 3);
+      // Early levels usually keep an empty after scramble; always check count layout.
+      final easy = generator.generate(1);
+      expect(easy.capsules.length, 3 + 2);
+      expect(easy.capsules.any((c) => c.isEmpty), isTrue);
+      final hard = generator.generate(100);
+      expect(hard.capsules.length, 8 + 3);
+      // Scramble may temporarily fill empties; board must remain playable.
+      expect(generator.isPlayable(hard), isTrue);
     });
 
-    test('generated level is playable (has a legal move)', () {
-      for (var level = 1; level <= 8; level++) {
+    test('sample of generated levels across 1–100 is playable', () {
+      final samples = <int>[
+        1, 5, 10, 11, 25, 26, 40, 41, 55, 56, 75, 76, 90, 100,
+      ];
+      for (final level in samples) {
         final g = LevelGenerator(random: Random(level * 17));
         final state = g.generate(level);
         expect(
@@ -61,11 +100,22 @@ void main() {
       }
     });
 
-    test('timer scales with level', () {
+    test('timer scales fairly with level and stays positive', () {
       final t1 = generator.timerSecondsForLevel(1);
-      final t5 = generator.timerSecondsForLevel(5);
-      expect(t5, greaterThan(t1));
-      expect(t1, greaterThan(0));
+      final t50 = generator.timerSecondsForLevel(50);
+      final t100 = generator.timerSecondsForLevel(100);
+      expect(t1, greaterThanOrEqualTo(50));
+      expect(t50, greaterThan(t1));
+      expect(t100, greaterThan(t50));
+      // Cap sanity: under ~8 minutes even at L100.
+      expect(t100, lessThan(8 * 60));
+    });
+
+    test('scramble depth increases into late bands', () {
+      expect(
+        generator.scrambleMovesForLevel(100),
+        greaterThan(generator.scrambleMovesForLevel(1)),
+      );
     });
 
     test('undo starts available', () {

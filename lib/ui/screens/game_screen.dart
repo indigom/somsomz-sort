@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../widgets/capsule_widget.dart';
 import '../widgets/game_dialogs.dart';
 import '../widgets/rocket_panel.dart';
-import 'level_select_screen.dart';
+import '../../game/level_config.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
@@ -150,7 +150,7 @@ class _GameScreenState extends State<GameScreen> {
         },
         onNext: () {
           final next = state.level + 1;
-          if (next > LevelSelectScreen.totalLevels) {
+          if (next > LevelConfig.totalLevels) {
             Navigator.of(context).pop();
             return;
           }

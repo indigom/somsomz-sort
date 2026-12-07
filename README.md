@@ -20,10 +20,12 @@ flutter analyze
 - Completed capsules auto-load onto the rocket; clear when all are loaded
 - Countdown timer; villains approach the rocket as time runs out
 - Fail on timeout or dead-end (no legal moves)
+- **100 levels** with ramping types (3→8), capsule count, scramble depth, and timer
 - Solvable level generation (reverse-scramble from solved state)
 - Level select with local progress (`shared_preferences`)
 - Undo once per level; restart; Korean UI copy
-- Placeholder character art via `CharacterArt` mapping (swap for real assets later)
+- Placeholder character art via `CharacterArt` mapping — set `assetPath` / swap
+  `CharacterWidget` rendering when real art lands under `assets/`
 
 ## Layout
 

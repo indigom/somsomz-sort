@@ -2,19 +2,31 @@ import 'package:flutter/material.dart';
 
 import '../../game/models/character_type.dart';
 
-/// Placeholder visual mapping. Swap [emoji] / colors for real assets later.
+/// Placeholder visual mapping for characters.
+///
+/// To drop in real art later:
+/// 1. Add images under `assets/characters/` (e.g. `aqua.png`) and declare them
+///    in `pubspec.yaml`.
+/// 2. Set optional [assetPath] here (or replace [emoji] rendering in
+///    `CharacterWidget` with `Image.asset(art.assetPath!)`).
+/// Background art can similarly replace the gradient scaffolds via a single
+/// mapping in theme / screen decoration — keep gameplay widgets free of paths.
 class CharacterArt {
   const CharacterArt({
     required this.emoji,
     required this.primary,
     required this.secondary,
     required this.labelKo,
+    this.assetPath,
   });
 
   final String emoji;
   final Color primary;
   final Color secondary;
   final String labelKo;
+
+  /// Optional real-art path; null means use placeholder emoji/colors.
+  final String? assetPath;
 
   static const Map<CharacterType, CharacterArt> catalog = {
     CharacterType.aqua: CharacterArt(
