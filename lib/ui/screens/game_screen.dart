@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/game_controller.dart';
+import '../../game/layout/capsule_board_layout.dart';
+import '../../game/level_config.dart';
 import '../../game/models/game_state.dart';
 import '../theme.dart';
 import '../widgets/capsule_widget.dart';
 import '../widgets/game_dialogs.dart';
 import '../widgets/rocket_panel.dart';
-import '../../game/level_config.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
@@ -102,23 +103,32 @@ class _GameScreenState extends State<GameScreen> {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _CapsuleBoard(
-                          state: state,
-                          onTap: controller.tapCapsule,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      RocketPanel(
-                        loadedCount: state.loadedCount,
-                        targetCount: state.targetLoadCount,
-                        villainProgress: state.villainProgress,
-                        launching: state.isWon,
-                      ),
-                    ],
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Keep rocket/HUD readable on narrow phones; grow a bit
+                      // on wide layouts without starving the capsule board.
+                      final rocketW = (constraints.maxWidth * 0.22)
+                          .clamp(72.0, 96.0);
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _CapsuleBoard(
+                              state: state,
+                              onTap: controller.tapCapsule,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          RocketPanel(
+                            width: rocketW,
+                            loadedCount: state.loadedCount,
+                            targetCount: state.targetLoadCount,
+                            villainProgress: state.villainProgress,
+                            launching: state.isWon,
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -193,30 +203,47 @@ class _CapsuleBoard extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final count = state.capsules.length;
-        final cols = count <= 5 ? count : (count / 2).ceil();
-        final rows = (count / cols).ceil();
-        final gap = 10.0;
-        final cellW =
-            ((constraints.maxWidth - gap * (cols - 1)) / cols).clamp(48.0, 72.0);
-        final cellH = ((constraints.maxHeight - gap * (rows - 1)) / rows)
-            .clamp(140.0, 220.0);
+        final metrics = computeCapsuleBoardLayout(
+          capsuleCount: count,
+          maxWidth: constraints.maxWidth,
+          maxHeight: constraints.maxHeight,
+        );
+        final split = metrics.split;
 
-        return Center(
-          child: Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            alignment: WrapAlignment.center,
-            children: [
-              for (var i = 0; i < count; i++)
-                CapsuleWidget(
-                  capsule: state.capsules[i],
-                  selected: state.selectedIndex == i,
-                  width: cellW,
-                  height: cellH,
-                  onTap: () => onTap(i),
-                ),
+        List<Widget> rowChildren(int start, int length) {
+          return [
+            for (var i = 0; i < length; i++) ...[
+              if (i > 0) SizedBox(width: metrics.gap),
+              CapsuleWidget(
+                capsule: state.capsules[start + i],
+                selected: state.selectedIndex == start + i,
+                width: metrics.capsuleWidth,
+                height: metrics.capsuleHeight,
+                characterSize: metrics.characterSize,
+                onTap: () => onTap(start + i),
+              ),
             ],
-          ),
+          ];
+        }
+
+        // Full-width rows with centered children so each row (including a
+        // shorter bottom row) is centered in the board area — not left-biased.
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (split.topCount > 0)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: rowChildren(0, split.topCount),
+              ),
+            if (split.bottomCount > 0) ...[
+              SizedBox(height: metrics.gap),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: rowChildren(split.topCount, split.bottomCount),
+              ),
+            ],
+          ],
         );
       },
     );

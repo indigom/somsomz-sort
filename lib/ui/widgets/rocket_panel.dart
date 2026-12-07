@@ -10,25 +10,31 @@ class RocketPanel extends StatelessWidget {
     required this.targetCount,
     required this.villainProgress,
     required this.launching,
+    this.width = 88,
   });
 
   final int loadedCount;
   final int targetCount;
   final double villainProgress;
   final bool launching;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
+    final scale = (width / 88).clamp(0.82, 1.15);
+    final pathLeft = 40.0 * scale;
+    final villainLeft = 18.0 * scale;
+
     return SizedBox(
-      width: 88,
+      width: width,
       child: Column(
         children: [
           Text(
             '$loadedCount / $targetCount',
-            style: const TextStyle(
+            style: TextStyle(
               color: MagicSortTheme.starlight,
               fontWeight: FontWeight.w700,
-              fontSize: 13,
+              fontSize: (13 * scale).clamp(11.0, 15.0),
             ),
           ),
           const SizedBox(height: 8),
@@ -42,7 +48,7 @@ class RocketPanel extends StatelessWidget {
                   children: [
                     // Approach path
                     Positioned(
-                      left: 40,
+                      left: pathLeft,
                       top: 0,
                       bottom: 40,
                       child: Container(
@@ -65,8 +71,8 @@ class RocketPanel extends StatelessWidget {
                       duration: const Duration(milliseconds: 400),
                       curve: Curves.easeInOut,
                       top: villainY,
-                      left: 18,
-                      child: const _VillainPack(),
+                      left: villainLeft,
+                      child: _VillainPack(scale: scale),
                     ),
                     // Rocket at bottom
                     Align(
@@ -78,7 +84,7 @@ class RocketPanel extends StatelessWidget {
                         child: AnimatedOpacity(
                           duration: const Duration(milliseconds: 700),
                           opacity: launching ? 0.0 : 1.0,
-                          child: const _Rocket(),
+                          child: _Rocket(scale: scale),
                         ),
                       ),
                     ),
@@ -94,18 +100,22 @@ class RocketPanel extends StatelessWidget {
 }
 
 class _Rocket extends StatelessWidget {
-  const _Rocket();
+  const _Rocket({this.scale = 1});
+
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
+    final w = 56.0 * scale;
+    final h = 72.0 * scale;
     return CustomPaint(
-      size: const Size(56, 72),
+      size: Size(w, h),
       painter: _RocketPainter(),
-      child: const SizedBox(
-        width: 56,
-        height: 72,
+      child: SizedBox(
+        width: w,
+        height: h,
         child: Center(
-          child: Text('🚀', style: TextStyle(fontSize: 36)),
+          child: Text('🚀', style: TextStyle(fontSize: 36 * scale)),
         ),
       ),
     );
@@ -130,20 +140,22 @@ class _RocketPainter extends CustomPainter {
 }
 
 class _VillainPack extends StatelessWidget {
-  const _VillainPack();
+  const _VillainPack({this.scale = 1});
+
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _blob(const Color(0xFF9B2226), '😈'),
-        const SizedBox(height: 4),
+        _blob(const Color(0xFF9B2226), '😈', size: 28 * scale),
+        SizedBox(height: 4 * scale),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _blob(const Color(0xFFAE2012), '👹', size: 22),
-            const SizedBox(width: 2),
-            _blob(const Color(0xFFBB3E03), '👺', size: 22),
+            _blob(const Color(0xFFAE2012), '👹', size: 22 * scale),
+            SizedBox(width: 2 * scale),
+            _blob(const Color(0xFFBB3E03), '👺', size: 22 * scale),
           ],
         ),
       ],

@@ -1,0 +1,153 @@
+import 'dart:math' as math;
+
+/// How many capsules sit on the top vs bottom row.
+///
+/// Always two rows when [capsuleCount] ≥ 2, with the **top** row getting the
+/// extra capsule when the count is odd:
+/// 4→2+2, 5→3+2, 6→3+3, 7→4+3, 8→4+4, …
+class CapsuleRowSplit {
+  const CapsuleRowSplit({required this.topCount, required this.bottomCount});
+
+  final int topCount;
+  final int bottomCount;
+
+  int get widestRowCount => math.max(topCount, bottomCount);
+
+  int get rowCount {
+    if (topCount <= 0) return 0;
+    return bottomCount > 0 ? 2 : 1;
+  }
+
+  /// Balanced two-row split; top gets the remainder.
+  static CapsuleRowSplit forCount(int capsuleCount) {
+    if (capsuleCount <= 0) {
+      return const CapsuleRowSplit(topCount: 0, bottomCount: 0);
+    }
+    if (capsuleCount == 1) {
+      return const CapsuleRowSplit(topCount: 1, bottomCount: 0);
+    }
+    final top = (capsuleCount + 1) ~/ 2;
+    final bottom = capsuleCount ~/ 2;
+    return CapsuleRowSplit(topCount: top, bottomCount: bottom);
+  }
+}
+
+/// Sized capsule board metrics derived from available space.
+class CapsuleBoardMetrics {
+  const CapsuleBoardMetrics({
+    required this.split,
+    required this.capsuleWidth,
+    required this.capsuleHeight,
+    required this.gap,
+    required this.characterSize,
+  });
+
+  final CapsuleRowSplit split;
+  final double capsuleWidth;
+  final double capsuleHeight;
+  final double gap;
+
+  /// Character diameter that fits inside a capsule slot.
+  final double characterSize;
+}
+
+/// Pure layout computation for the two-row capsule board.
+///
+/// Sizes capsules from the **widest** row and the available height so rows stay
+/// centered and scale smoothly from large early-level tubes down to a
+/// comfortable minimum tap target when the board is crowded.
+CapsuleBoardMetrics computeCapsuleBoardLayout({
+  required int capsuleCount,
+  required double maxWidth,
+  required double maxHeight,
+  double gap = 8,
+  double minCapsuleWidth = 40,
+  double maxCapsuleWidth = 78,
+  double minCapsuleHeight = 120,
+  double maxCapsuleHeight = 236,
+
+  /// Preferred height / width of a capsule (tall tube).
+  double aspectRatio = 3.05,
+}) {
+  final split = CapsuleRowSplit.forCount(capsuleCount);
+  if (split.widestRowCount == 0 || maxWidth <= 0 || maxHeight <= 0) {
+    return CapsuleBoardMetrics(
+      split: split,
+      capsuleWidth: minCapsuleWidth,
+      capsuleHeight: minCapsuleHeight,
+      gap: gap,
+      characterSize: minCapsuleWidth * 0.62,
+    );
+  }
+
+  final cols = split.widestRowCount;
+  final rows = split.rowCount;
+
+  final widthBudget =
+      (maxWidth - gap * (cols - 1)).clamp(1.0, double.infinity) / cols;
+  final heightBudget =
+      (maxHeight - gap * (rows - 1)).clamp(1.0, double.infinity) / rows;
+
+  // Fit preferred aspect into the cell budget.
+  var width = math.min(widthBudget, maxCapsuleWidth);
+  var height = width * aspectRatio;
+
+  if (height > heightBudget) {
+    height = math.min(heightBudget, maxCapsuleHeight);
+    width = height / aspectRatio;
+  }
+
+  // Prefer the larger look early; only shrink when space forces it.
+  if (width > maxCapsuleWidth) {
+    width = maxCapsuleWidth;
+    height = width * aspectRatio;
+  }
+  if (height > maxCapsuleHeight) {
+    height = maxCapsuleHeight;
+    width = height / aspectRatio;
+  }
+
+  // Floor: keep a usable tap target even on small phones / dense boards.
+  if (width < minCapsuleWidth) {
+    width = minCapsuleWidth;
+    height = width * aspectRatio;
+  }
+  if (height < minCapsuleHeight) {
+    height = minCapsuleHeight;
+    // Re-derive width from height, but never below the tap minimum.
+    width = math.max(minCapsuleWidth, height / aspectRatio);
+  }
+
+  // If the floor overflows the budget, shrink proportionally while honoring
+  // the minimum tap width as a hard floor.
+  if (width * cols + gap * (cols - 1) > maxWidth + 0.5) {
+    width = math.max(
+      minCapsuleWidth,
+      (maxWidth - gap * (cols - 1)) / cols,
+    );
+    height = width * aspectRatio;
+  }
+  if (height * rows + gap * (rows - 1) > maxHeight + 0.5) {
+    height = math.max(
+      minCapsuleHeight * 0.85,
+      (maxHeight - gap * (rows - 1)) / rows,
+    );
+    width = math.max(minCapsuleWidth, height / aspectRatio);
+    // Width may still overflow after height-driven shrink — clamp again.
+    final maxWForCols = (maxWidth - gap * (cols - 1)) / cols;
+    if (width > maxWForCols) {
+      width = math.max(minCapsuleWidth * 0.9, maxWForCols);
+      height = width * aspectRatio;
+    }
+  }
+
+  final characterSize = (width * 0.62).clamp(18.0, 48.0);
+
+  return CapsuleBoardMetrics(
+    split: split,
+    capsuleWidth: width,
+    capsuleHeight: height,
+    gap: gap,
+    characterSize: characterSize,
+  );
+}

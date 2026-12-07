@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../game/models/capsule.dart';
@@ -12,6 +14,7 @@ class CapsuleWidget extends StatelessWidget {
     required this.onTap,
     this.width = 56,
     this.height = 180,
+    this.characterSize,
   });
 
   final Capsule capsule;
@@ -20,8 +23,18 @@ class CapsuleWidget extends StatelessWidget {
   final double width;
   final double height;
 
+  /// When null, derived from [width].
+  final double? characterSize;
+
   @override
   Widget build(BuildContext context) {
+    final charSize = characterSize ?? (width * 0.62).clamp(18.0, 48.0);
+    final padX = (width * 0.1).clamp(3.0, 6.0);
+    final padTop = (height * 0.05).clamp(4.0, 10.0);
+    final padBottom = (height * 0.04).clamp(4.0, 8.0);
+    final topRadius = (width * 0.32).clamp(10.0, 18.0);
+    final bottomRadius = (width * 0.5).clamp(14.0, 28.0);
+
     if (capsule.loaded) {
       return SizedBox(
         width: width,
@@ -30,13 +43,11 @@ class CapsuleWidget extends StatelessWidget {
           child: Icon(
             Icons.check_circle,
             color: MagicSortTheme.success.withValues(alpha: 0.7),
-            size: 36,
+            size: (width * 0.55).clamp(22.0, 36.0),
           ),
         ),
       );
     }
-
-    final slotH = (height - 24) / Capsule.capacity;
 
     return GestureDetector(
       onTap: onTap,
@@ -44,11 +55,11 @@ class CapsuleWidget extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         width: width,
         height: height,
-        padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+        padding: EdgeInsets.fromLTRB(padX, padTop, padX, padBottom),
         decoration: BoxDecoration(
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(18),
-            bottom: Radius.circular(28),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(topRadius),
+            bottom: Radius.circular(bottomRadius),
           ),
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -73,23 +84,29 @@ class CapsuleWidget extends StatelessWidget {
                 ]
               : null,
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            for (var i = Capsule.capacity - 1; i >= 0; i--)
-              SizedBox(
-                height: slotH,
-                child: Center(
-                  child: i < capsule.characters.length
-                      ? CharacterWidget(
-                          type: capsule.characters[i],
-                          size: width * 0.62,
-                          lifted: selected && i == capsule.characters.length - 1,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-          ],
+        clipBehavior: Clip.hardEdge,
+        child: LayoutBuilder(
+          builder: (context, slotConstraints) {
+            final slotH = slotConstraints.maxHeight / Capsule.capacity;
+            final fittedChar = math.min(charSize, slotH * 0.85);
+            return Column(
+              children: [
+                for (var i = Capsule.capacity - 1; i >= 0; i--)
+                  Expanded(
+                    child: Center(
+                      child: i < capsule.characters.length
+                          ? CharacterWidget(
+                              type: capsule.characters[i],
+                              size: fittedChar,
+                              lifted: selected &&
+                                  i == capsule.characters.length - 1,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );

@@ -22,7 +22,7 @@ class CharacterWidget extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOut,
-      transform: Matrix4.translationValues(0, lifted ? -10 : 0, 0),
+      transform: Matrix4.translationValues(0, lifted ? -size * 0.22 : 0, 0),
       width: size,
       height: size,
       decoration: BoxDecoration(

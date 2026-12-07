@@ -47,6 +47,15 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Test / screenshot helper: load a fixed board without starting the timer.
+  @visibleForTesting
+  void debugLoadState(GameState state) {
+    _timer?.cancel();
+    _state = state;
+    _undoSnapshot = null;
+    notifyListeners();
+  }
+
   void restartLevel() {
     final level = _state?.level ?? 1;
     startLevel(level);
