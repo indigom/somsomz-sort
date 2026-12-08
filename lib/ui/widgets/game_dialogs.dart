@@ -55,22 +55,22 @@ Future<void> _showOutcomeSheet({
     barrierColor: Colors.black.withValues(alpha: 0.28),
     builder: (ctx) {
       final width = MediaQuery.sizeOf(ctx).width;
-      // Keep a clear corridor on the right for the rocket panel (~72–96 + pad).
-      final sheetWidth = (width * 0.72).clamp(200.0, 300.0);
+      // Leave a wide corridor for the rocket panel (~72–96) + margin.
+      final sheetWidth = (width - 120).clamp(168.0, 248.0);
 
       return Align(
         alignment: Alignment.bottomLeft,
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 96, 16),
+            padding: const EdgeInsets.fromLTRB(10, 10, 108, 14),
             child: Material(
               color: const Color(0xFF152238),
               elevation: 8,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: sheetWidth),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -79,20 +79,20 @@ Future<void> _showOutcomeSheet({
                         title,
                         style: TextStyle(
                           color: titleColor,
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Text(
                         body,
                         style: const TextStyle(
                           color: MagicSortTheme.starlight,
-                          fontSize: 12.5,
-                          height: 1.35,
+                          fontSize: 12,
+                          height: 1.3,
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           TextButton(
