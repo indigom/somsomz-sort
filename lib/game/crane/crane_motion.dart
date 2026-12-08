@@ -206,13 +206,14 @@ CranePose sampleCranePose({
   );
 }
 
-/// Board-local grab point for the top character in a capsule.
+/// Board-local layout anchors for a capsule tube.
 class CapsuleAnchor {
   const CapsuleAnchor({
     required this.origin,
     required this.size,
     required this.center,
     required this.grabPoint,
+    required this.liftPoint,
   });
 
   final Offset origin;
@@ -221,6 +222,9 @@ class CapsuleAnchor {
 
   /// Approximate center of the topmost character slot (or rim if empty).
   final Offset grabPoint;
+
+  /// Where the claw grips a completed capsule (near the tube top/center).
+  final Offset liftPoint;
 }
 
 /// Compute per-capsule anchors for the centered two-row board layout.
@@ -266,12 +270,15 @@ List<CapsuleAnchor> computeCapsuleAnchors({
         ? top + padTop + slotH * 0.5
         : top + padTop + occupiedFromTop * slotH + slotH * 0.5;
 
+    final midX = left + size.width / 2;
     anchors.add(
       CapsuleAnchor(
         origin: origin,
         size: size,
         center: center,
-        grabPoint: Offset(left + size.width / 2, grabY),
+        grabPoint: Offset(midX, grabY),
+        // Claw approaches from above; grip slightly below the rim.
+        liftPoint: Offset(midX, top + size.height * 0.18),
       ),
     );
   }

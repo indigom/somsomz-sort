@@ -15,6 +15,8 @@ class GameEngine {
     final source = capsules[from];
     final target = capsules[to];
     if (source.loaded || target.loaded) return false;
+    // Completed capsules wait for load FX — treat as sealed.
+    if (source.isComplete || target.isComplete) return false;
     if (source.isEmpty) return false;
     if (target.isFull) return false;
     if (target.isEmpty) return true;
@@ -37,7 +39,10 @@ class GameEngine {
       legalMoves(capsules).isNotEmpty;
 
   /// Apply a move. Returns null if illegal.
-  /// Completes & loads capsules that become full of one type.
+  ///
+  /// Capsules that become [Capsule.isComplete] stay on the board (sealed) so
+  /// the UI can play celebrate → fly-to-rocket FX. Call [loadCapsule] when the
+  /// FX finishes to mark them loaded.
   GameState? applyMove(GameState state, Move move) {
     if (!state.isPlaying) return null;
     if (!canMove(state.capsules, move.from, move.to)) return null;
@@ -47,30 +52,57 @@ class GameEngine {
     capsules[move.from] = capsules[move.from].withTopRemoved();
     capsules[move.to] = capsules[move.to].withTopAdded(moving);
 
-    var loadedCount = state.loadedCount;
-    for (var i = 0; i < capsules.length; i++) {
-      if (capsules[i].isComplete) {
-        capsules[i] = capsules[i].markLoaded();
-        loadedCount++;
-      }
-    }
+    final next = state.copyWith(
+      capsules: capsules,
+      lastMove: move,
+      clearSelection: true,
+      outcome: LevelOutcome.playing,
+    );
 
+    return _withDeadEndCheck(next);
+  }
+
+  /// Mark a completed capsule as loaded onto the rocket (after load FX).
+  GameState loadCapsule(GameState state, int index) {
+    if (!state.isPlaying) return state;
+    if (index < 0 || index >= state.capsules.length) return state;
+    final capsule = state.capsules[index];
+    if (!capsule.isComplete) return state;
+
+    final capsules = state.capsules.map((c) => c.copyWith()).toList();
+    capsules[index] = capsules[index].markLoaded();
+    final loadedCount = state.loadedCount + 1;
     final won = loadedCount >= state.targetLoadCount;
+
     final next = state.copyWith(
       capsules: capsules,
       loadedCount: loadedCount,
-      lastMove: move,
       clearSelection: true,
       outcome: won ? LevelOutcome.won : LevelOutcome.playing,
     );
-
     if (won) return next;
+    return _withDeadEndCheck(next);
+  }
 
-    final remaining = capsules.any((c) => !c.loaded && c.characters.isNotEmpty);
-    if (remaining && !hasLegalMoves(capsules)) {
-      return next.copyWith(outcome: LevelOutcome.failedDeadEnd);
+  /// Indices of capsules that are complete but not yet loaded.
+  List<int> pendingLoadIndices(GameState state) {
+    final out = <int>[];
+    for (var i = 0; i < state.capsules.length; i++) {
+      if (state.capsules[i].isComplete) out.add(i);
     }
-    return next;
+    return out;
+  }
+
+  GameState _withDeadEndCheck(GameState state) {
+    // Still-sortable content (not complete / not loaded).
+    final unsorted = state.capsules.any(
+      (c) => !c.loaded && !c.isComplete && c.characters.isNotEmpty,
+    );
+    final awaitingFx = state.capsules.any((c) => c.isComplete);
+    if (unsorted && !hasLegalMoves(state.capsules) && !awaitingFx) {
+      return state.copyWith(outcome: LevelOutcome.failedDeadEnd);
+    }
+    return state;
   }
 
   GameState tickTimer(GameState state) {

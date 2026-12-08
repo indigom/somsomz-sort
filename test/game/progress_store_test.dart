@@ -24,5 +24,12 @@ void main() {
       final store = ProgressStore();
       expect(await store.loadMaxUnlocked(), LevelConfig.totalLevels);
     });
+
+    test('sound enabled defaults true and persists', () async {
+      final store = ProgressStore();
+      expect(await store.loadSoundEnabled(), isTrue);
+      await store.setSoundEnabled(false);
+      expect(await store.loadSoundEnabled(), isFalse);
+    });
   });
 }

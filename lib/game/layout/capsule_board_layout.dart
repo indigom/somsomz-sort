@@ -118,13 +118,15 @@ CapsuleBoardMetrics computeCapsuleBoardLayout({
     width = math.max(minCapsuleWidth, height / aspectRatio);
   }
 
-  // If the floor overflows the budget, shrink proportionally while honoring
-  // the minimum tap width as a hard floor.
+  // If the floor overflows the budget, shrink to fit. Prefer the tap minimum
+  // when possible; on very dense boards (large rocket + many tubes) allow a
+  // soft shrink so rows never overflow the board width.
   if (width * cols + gap * (cols - 1) > maxWidth + 0.5) {
-    width = math.max(
-      minCapsuleWidth,
-      (maxWidth - gap * (cols - 1)) / cols,
-    );
+    final fitW = (maxWidth - gap * (cols - 1)) / cols;
+    width = math.max(minCapsuleWidth * 0.82, fitW);
+    if (width * cols + gap * (cols - 1) > maxWidth + 0.5) {
+      width = fitW.clamp(28.0, maxCapsuleWidth);
+    }
     height = width * aspectRatio;
   }
   if (height * rows + gap * (rows - 1) > maxHeight + 0.5) {
@@ -132,11 +134,11 @@ CapsuleBoardMetrics computeCapsuleBoardLayout({
       minCapsuleHeight * 0.85,
       (maxHeight - gap * (rows - 1)) / rows,
     );
-    width = math.max(minCapsuleWidth, height / aspectRatio);
+    width = math.max(minCapsuleWidth * 0.82, height / aspectRatio);
     // Width may still overflow after height-driven shrink — clamp again.
     final maxWForCols = (maxWidth - gap * (cols - 1)) / cols;
     if (width > maxWForCols) {
-      width = math.max(minCapsuleWidth * 0.9, maxWForCols);
+      width = maxWForCols.clamp(28.0, maxCapsuleWidth);
       height = width * aspectRatio;
     }
   }
