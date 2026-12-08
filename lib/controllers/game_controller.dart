@@ -5,10 +5,33 @@ import 'package:flutter/foundation.dart';
 import '../game/level_config.dart';
 import '../game/logic/game_engine.dart';
 import '../game/logic/level_generator.dart';
+import '../game/models/character_type.dart';
 import '../game/models/game_state.dart';
+import '../game/models/move.dart';
 import '../game/progress/progress_store.dart';
 
-/// UI-facing controller: timer ticks, selection, undo snapshot, progress.
+/// In-flight claw transfer. Game rules stay in [GameEngine]; this only defers
+/// [GameEngine.applyMove] until the crane releases.
+class CraneTransfer {
+  CraneTransfer({
+    required this.from,
+    required this.to,
+    required this.type,
+  });
+
+  final int from;
+  final int to;
+  final CharacterType type;
+
+  /// Claw has closed on the source top character (hide it in the capsule).
+  bool grabbed = false;
+
+  /// Cargo committed into game state at the target.
+  bool released = false;
+}
+
+/// UI-facing controller: timer ticks, selection, undo snapshot, progress,
+/// and claw-crane transfer lifecycle.
 class GameController extends ChangeNotifier {
   GameController({
     GameEngine? engine,
@@ -27,11 +50,19 @@ class GameController extends ChangeNotifier {
   Timer? _timer;
   int _maxUnlocked = 1;
   bool _loaded = false;
+  CraneTransfer? _crane;
+  int? _queuedTap;
 
   GameState? get state => _state;
   int get maxUnlockedLevel => _maxUnlocked;
   bool get isReady => _loaded;
   LevelGenerator get generator => _generator;
+  GameEngine get engine => _engine;
+
+  /// Non-null while the claw animation is running.
+  CraneTransfer? get craneTransfer => _crane;
+
+  bool get isCraneAnimating => _crane != null;
 
   Future<void> init() async {
     _maxUnlocked = await _progress.loadMaxUnlocked();
@@ -41,6 +72,8 @@ class GameController extends ChangeNotifier {
 
   void startLevel(int level) {
     _timer?.cancel();
+    _crane = null;
+    _queuedTap = null;
     _state = _generator.generate(level);
     _undoSnapshot = null;
     _startTimer();
@@ -51,6 +84,8 @@ class GameController extends ChangeNotifier {
   @visibleForTesting
   void debugLoadState(GameState state) {
     _timer?.cancel();
+    _crane = null;
+    _queuedTap = null;
     _state = state;
     _undoSnapshot = null;
     notifyListeners();
@@ -65,20 +100,92 @@ class GameController extends ChangeNotifier {
     final current = _state;
     if (current == null || !current.isPlaying) return;
 
-    // Before applying a move from a selection, snapshot for undo.
-    final hadSelection = current.selectedIndex != null;
-    if (hadSelection && current.selectedIndex != index) {
-      _undoSnapshot = UndoSnapshot.fromState(current);
+    // Lock board input during the claw animation; remember at most one tap.
+    if (_crane != null) {
+      _queuedTap = index;
+      return;
     }
 
-    final next = _engine.selectCapsule(current, index);
-    _applyState(next);
+    _handleTap(current, index);
+  }
+
+  void _handleTap(GameState current, int index) {
+    if (index < 0 || index >= current.capsules.length) return;
+    final capsule = current.capsules[index];
+    if (capsule.loaded) return;
+
+    // Selection (no move yet).
+    if (current.selectedIndex == null) {
+      if (capsule.isEmpty) return;
+      _applyState(current.copyWith(selectedIndex: index));
+      return;
+    }
+
+    // Toggle off.
+    if (current.selectedIndex == index) {
+      _applyState(current.copyWith(clearSelection: true));
+      return;
+    }
+
+    final from = current.selectedIndex!;
+    // Valid pour → start crane; applyMove happens on release.
+    if (_engine.canMove(current.capsules, from, index)) {
+      final type = current.capsules[from].top!;
+      _undoSnapshot = UndoSnapshot.fromState(current);
+      _crane = CraneTransfer(from: from, to: index, type: type);
+      _state = current.copyWith(clearSelection: true);
+      notifyListeners();
+      return;
+    }
+
+    // Illegal target: clear selection (same outcome as GameEngine.selectCapsule).
+    _applyState(current.copyWith(clearSelection: true));
+  }
+
+  /// Called when the claw closes on the source top character.
+  void markCraneGrabbed() {
+    final transfer = _crane;
+    if (transfer == null || transfer.grabbed) return;
+    transfer.grabbed = true;
+    notifyListeners();
+  }
+
+  /// Called by the crane overlay when the claw opens over the target.
+  void commitCraneRelease() {
+    final transfer = _crane;
+    final current = _state;
+    if (transfer == null || transfer.released || current == null) return;
+
+    transfer.released = true;
+    final next = _engine.applyMove(
+      current,
+      Move(transfer.from, transfer.to),
+    );
+    if (next != null) {
+      _applyState(next);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// Called when the claw finishes retracting to idle.
+  void completeCraneAnimation() {
+    _crane = null;
+    final queued = _queuedTap;
+    _queuedTap = null;
+    notifyListeners();
+
+    final current = _state;
+    if (queued != null && current != null && current.isPlaying) {
+      _handleTap(current, queued);
+    }
   }
 
   void undo() {
     final current = _state;
     final snap = _undoSnapshot;
     if (current == null || !current.isPlaying) return;
+    if (_crane != null) return; // locked during animation
     if (!current.undoAvailable || snap == null) return;
 
     _state = current.copyWith(
@@ -120,6 +227,7 @@ class GameController extends ChangeNotifier {
         _timer?.cancel();
         return;
       }
+      // Timer keeps ticking during claw animation.
       _applyState(_engine.tickTimer(current));
     });
   }
@@ -128,6 +236,8 @@ class GameController extends ChangeNotifier {
     _state = next;
     if (!next.isPlaying) {
       _timer?.cancel();
+      _crane = null;
+      _queuedTap = null;
       if (next.isWon) {
         // Fire-and-forget unlock; UI also awaits via callback.
         unawaited(onLevelCleared());

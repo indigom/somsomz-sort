@@ -15,6 +15,7 @@ class CapsuleWidget extends StatelessWidget {
     this.width = 56,
     this.height = 180,
     this.characterSize,
+    this.hideTopCharacter = false,
   });
 
   final Capsule capsule;
@@ -25,6 +26,9 @@ class CapsuleWidget extends StatelessWidget {
 
   /// When null, derived from [width].
   final double? characterSize;
+
+  /// Hide the top character while the claw is carrying it (pre-release).
+  final bool hideTopCharacter;
 
   @override
   Widget build(BuildContext context) {
@@ -89,17 +93,18 @@ class CapsuleWidget extends StatelessWidget {
           builder: (context, slotConstraints) {
             final slotH = slotConstraints.maxHeight / Capsule.capacity;
             final fittedChar = math.min(charSize, slotH * 0.85);
+            final topIndex = capsule.characters.length - 1;
             return Column(
               children: [
                 for (var i = Capsule.capacity - 1; i >= 0; i--)
                   Expanded(
                     child: Center(
-                      child: i < capsule.characters.length
+                      child: i < capsule.characters.length &&
+                              !(hideTopCharacter && i == topIndex)
                           ? CharacterWidget(
                               type: capsule.characters[i],
                               size: fittedChar,
-                              lifted: selected &&
-                                  i == capsule.characters.length - 1,
+                              lifted: selected && i == topIndex,
                             )
                           : const SizedBox.shrink(),
                     ),
