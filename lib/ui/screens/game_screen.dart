@@ -6,6 +6,7 @@ import '../../game/crane/crane_motion.dart';
 import '../../game/layout/capsule_board_layout.dart';
 import '../../game/level_config.dart';
 import '../../game/models/game_state.dart';
+import '../assets/crane_art.dart';
 import '../theme.dart';
 import '../widgets/capsule_widget.dart';
 import '../widgets/crane_overlay.dart';
@@ -290,6 +291,8 @@ class _CapsuleBoard extends StatelessWidget {
                   boardSize: boardSize,
                   cargoType: transfer.type,
                   characterSize: metrics.characterSize,
+                  // Swap to CraneArt.bundled once assets/crane/*.png are ready.
+                  art: CraneArt.placeholder,
                   onGrabbed: controller.markCraneGrabbed,
                   onRelease: controller.commitCraneRelease,
                   onCompleted: controller.completeCraneAnimation,

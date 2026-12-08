@@ -59,10 +59,17 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - images/a_dot_burr.jpeg
-  #   - images/a_dot_ham.jpeg
+  assets:
+    # Crane raster pack (see docs/crane-art-spec.md / CraneArt.bundled).
+    # Drop rail.png, trolley.png, claw_open.png, claw_closed.png here, then
+    # pass art: CraneArt.bundled into CraneOverlay.
+    - assets/crane/
+
+  # An image asset can refer to one or more resolution-specific "variants", see
+  # https://flutter.dev/to/resolution-aware-images
+  # Example (optional @2x/@3x):
+  #   assets/crane/2.0x/claw_open.png
+  #   assets/crane/3.0x/claw_open.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
