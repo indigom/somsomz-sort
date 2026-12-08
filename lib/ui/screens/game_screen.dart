@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/game_controller.dart';
+import '../../game/crane/crane_motion.dart';
 import '../../game/layout/capsule_board_layout.dart';
 import '../../game/level_config.dart';
 import '../../game/models/game_state.dart';
+import '../assets/crane_art.dart';
 import '../theme.dart';
 import '../widgets/capsule_widget.dart';
+import '../widgets/crane_overlay.dart';
 import '../widgets/game_dialogs.dart';
 import '../widgets/rocket_panel.dart';
 
@@ -37,6 +40,7 @@ class _GameScreenState extends State<GameScreen> {
 
     final mm = (state.timerSecondsRemaining ~/ 60).toString().padLeft(2, '0');
     final ss = (state.timerSecondsRemaining % 60).toString().padLeft(2, '0');
+    final animating = controller.isCraneAnimating;
 
     return Scaffold(
       body: Container(
@@ -72,7 +76,10 @@ class _GameScreenState extends State<GameScreen> {
                       ),
                     ),
                     const Spacer(),
-                    _TimerChip(label: '$mm:$ss', danger: state.villainProgress > 0.75),
+                    _TimerChip(
+                      label: '$mm:$ss',
+                      danger: state.villainProgress > 0.75,
+                    ),
                   ],
                 ),
               ),
@@ -83,7 +90,8 @@ class _GameScreenState extends State<GameScreen> {
                     _ActionChip(
                       icon: Icons.undo,
                       label: '되돌리기',
-                      enabled: state.undoAvailable && state.isPlaying,
+                      enabled:
+                          state.undoAvailable && state.isPlaying && !animating,
                       onTap: controller.undo,
                     ),
                     const SizedBox(width: 10),
@@ -105,17 +113,15 @@ class _GameScreenState extends State<GameScreen> {
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      // Keep rocket/HUD readable on narrow phones; grow a bit
-                      // on wide layouts without starving the capsule board.
-                      final rocketW = (constraints.maxWidth * 0.22)
-                          .clamp(72.0, 96.0);
+                      final rocketW =
+                          (constraints.maxWidth * 0.22).clamp(72.0, 96.0);
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
                             child: _CapsuleBoard(
                               state: state,
-                              onTap: controller.tapCapsule,
+                              controller: controller,
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -193,22 +199,39 @@ class _GameScreenState extends State<GameScreen> {
 }
 
 class _CapsuleBoard extends StatelessWidget {
-  const _CapsuleBoard({required this.state, required this.onTap});
+  const _CapsuleBoard({
+    required this.state,
+    required this.controller,
+  });
 
   final GameState state;
-  final ValueChanged<int> onTap;
+  final GameController controller;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final boardSize = Size(constraints.maxWidth, constraints.maxHeight);
         final count = state.capsules.length;
         final metrics = computeCapsuleBoardLayout(
           capsuleCount: count,
-          maxWidth: constraints.maxWidth,
-          maxHeight: constraints.maxHeight,
+          maxWidth: boardSize.width,
+          maxHeight: boardSize.height,
         );
         final split = metrics.split;
+        final fillCounts = [
+          for (final c in state.capsules) c.characters.length,
+        ];
+        final anchors = computeCapsuleAnchors(
+          capsuleCount: count,
+          metrics: metrics,
+          boardSize: boardSize,
+          fillCounts: fillCounts,
+        );
+
+        final transfer = controller.craneTransfer;
+        final hideSourceTop =
+            transfer != null && transfer.grabbed && !transfer.released;
 
         List<Widget> rowChildren(int start, int length) {
           return [
@@ -220,33 +243,83 @@ class _CapsuleBoard extends StatelessWidget {
                 width: metrics.capsuleWidth,
                 height: metrics.capsuleHeight,
                 characterSize: metrics.characterSize,
-                onTap: () => onTap(start + i),
+                hideTopCharacter:
+                    hideSourceTop && transfer.from == start + i,
+                onTap: () => controller.tapCapsule(start + i),
               ),
             ],
           ];
         }
 
-        // Full-width rows with centered children so each row (including a
-        // shorter bottom row) is centered in the board area — not left-biased.
-        return Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        return Stack(
+          clipBehavior: Clip.none,
           children: [
-            if (split.topCount > 0)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: rowChildren(0, split.topCount),
+            // Full-width centered rows.
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (split.topCount > 0)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: rowChildren(0, split.topCount),
+                  ),
+                if (split.bottomCount > 0) ...[
+                  SizedBox(height: metrics.gap),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: rowChildren(split.topCount, split.bottomCount),
+                  ),
+                ],
+              ],
+            ),
+            if (transfer != null &&
+                transfer.from < anchors.length &&
+                transfer.to < anchors.length)
+              Positioned.fill(
+                child: CraneOverlay(
+                  key: ValueKey(
+                    'crane-${transfer.from}-${transfer.to}-'
+                    '${identityHashCode(transfer)}',
+                  ),
+                  sourceGrab: anchors[transfer.from].grabPoint,
+                  targetGrab: _targetGrabPoint(
+                    anchors[transfer.to],
+                    fillCounts[transfer.to],
+                    metrics,
+                    released: transfer.released,
+                  ),
+                  boardSize: boardSize,
+                  cargoType: transfer.type,
+                  characterSize: metrics.characterSize,
+                  // Swap to CraneArt.bundled once assets/crane/*.png are ready.
+                  art: CraneArt.placeholder,
+                  onGrabbed: controller.markCraneGrabbed,
+                  onRelease: controller.commitCraneRelease,
+                  onCompleted: controller.completeCraneAnimation,
+                ),
               ),
-            if (split.bottomCount > 0) ...[
-              SizedBox(height: metrics.gap),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: rowChildren(split.topCount, split.bottomCount),
-              ),
-            ],
           ],
         );
       },
     );
+  }
+
+  /// After release the target has one more character; aim at the new top slot.
+  Offset _targetGrabPoint(
+    CapsuleAnchor anchor,
+    int fillBeforeRelease,
+    CapsuleBoardMetrics metrics, {
+    required bool released,
+  }) {
+    final fill = (released ? fillBeforeRelease : fillBeforeRelease + 1)
+        .clamp(1, 4);
+    final padTop = (metrics.capsuleHeight * 0.05).clamp(4.0, 10.0);
+    final padBottom = (metrics.capsuleHeight * 0.04).clamp(4.0, 8.0);
+    final slotH = (metrics.capsuleHeight - padTop - padBottom) / 4;
+    final occupiedFromTop = 4 - fill;
+    final grabY =
+        anchor.origin.dy + padTop + occupiedFromTop * slotH + slotH * 0.5;
+    return Offset(anchor.center.dx, grabY);
   }
 }
 
