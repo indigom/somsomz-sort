@@ -2,34 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
+/// Compact outcome sheet anchored bottom-left so the right-side rocket
+/// launch / villain track stays visible behind a light barrier.
 Future<void> showSuccessDialog({
   required BuildContext context,
   required VoidCallback onNext,
   required VoidCallback onReplay,
 }) {
-  return showDialog(
+  return _showOutcomeSheet(
     context: context,
-    barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: const Text('레벨 클리어! 🚀'),
-      content: const Text('모든 캡슐이 로켓에 실렸습니다. 발사 준비 완료!'),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            onReplay();
-          },
-          child: const Text('다시하기'),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            onNext();
-          },
-          child: const Text('다음 레벨'),
-        ),
-      ],
-    ),
+    title: '레벨 클리어! 🚀',
+    body: '모든 캡슐이 로켓에 실렸습니다. 발사 준비 완료!',
+    titleColor: MagicSortTheme.starlight,
+    secondaryLabel: '다시하기',
+    primaryLabel: '다음 레벨',
+    onSecondary: onReplay,
+    onPrimary: onNext,
   );
 }
 
@@ -39,31 +27,120 @@ Future<void> showFailDialog({
   required VoidCallback onRetry,
   required VoidCallback onExit,
 }) {
-  return showDialog(
+  return _showOutcomeSheet(
+    context: context,
+    title: '실패',
+    body: reason,
+    titleColor: MagicSortTheme.danger.withValues(alpha: 0.95),
+    secondaryLabel: '레벨 선택',
+    primaryLabel: '다시하기',
+    onSecondary: onExit,
+    onPrimary: onRetry,
+  );
+}
+
+Future<void> _showOutcomeSheet({
+  required BuildContext context,
+  required String title,
+  required String body,
+  required Color titleColor,
+  required String secondaryLabel,
+  required String primaryLabel,
+  required VoidCallback onSecondary,
+  required VoidCallback onPrimary,
+}) {
+  return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: Text(
-        '실패',
-        style: TextStyle(color: MagicSortTheme.danger.withValues(alpha: 0.95)),
-      ),
-      content: Text(reason),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            onExit();
-          },
-          child: const Text('레벨 선택'),
+    barrierColor: Colors.black.withValues(alpha: 0.28),
+    builder: (ctx) {
+      final width = MediaQuery.sizeOf(ctx).width;
+      // Keep a clear corridor on the right for the rocket panel (~72–96 + pad).
+      final sheetWidth = (width * 0.72).clamp(200.0, 300.0);
+
+      return Align(
+        alignment: Alignment.bottomLeft,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 96, 16),
+            child: Material(
+              color: const Color(0xFF152238),
+              elevation: 8,
+              borderRadius: BorderRadius.circular(14),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: sheetWidth),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: titleColor,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        body,
+                        style: const TextStyle(
+                          color: MagicSortTheme.starlight,
+                          fontSize: 12.5,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          TextButton(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              onSecondary();
+                            },
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                            ),
+                            child: Text(
+                              secondaryLabel,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                          const Spacer(),
+                          ElevatedButton(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              onPrimary();
+                            },
+                            style: ElevatedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            child: Text(primaryLabel),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-        ElevatedButton(
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            onRetry();
-          },
-          child: const Text('다시하기'),
-        ),
-      ],
-    ),
+      );
+    },
   );
 }
