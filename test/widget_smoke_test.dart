@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_sort/controllers/game_controller.dart';
 import 'package:magic_sort/game/progress/progress_store.dart';
 import 'package:magic_sort/main.dart';
+import 'package:magic_sort/ui/audio/sfx.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,7 +11,10 @@ void main() {
 
   testWidgets('home screen shows Magic Sort title', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final controller = GameController(progressStore: ProgressStore());
+    final controller = GameController(
+      progressStore: ProgressStore(),
+      sfx: Sfx.silent(),
+    );
     await controller.init();
 
     await tester.pumpWidget(

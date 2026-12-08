@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../game/models/capsule.dart';
+import '../assets/capsule_art.dart';
 import '../theme.dart';
 import 'character_widget.dart';
 
@@ -16,6 +17,9 @@ class CapsuleWidget extends StatelessWidget {
     this.height = 180,
     this.characterSize,
     this.hideTopCharacter = false,
+    this.activated = false,
+    this.art = CapsuleArt.placeholder,
+    this.opacity = 1,
   });
 
   final Capsule capsule;
@@ -23,12 +27,14 @@ class CapsuleWidget extends StatelessWidget {
   final VoidCallback onTap;
   final double width;
   final double height;
-
-  /// When null, derived from [width].
   final double? characterSize;
-
-  /// Hide the top character while the claw is carrying it (pre-release).
   final bool hideTopCharacter;
+
+  /// Completed capsule celebrating (glow + smiling faces). No checkmark.
+  final bool activated;
+
+  final CapsuleArt art;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
@@ -39,24 +45,18 @@ class CapsuleWidget extends StatelessWidget {
     final topRadius = (width * 0.32).clamp(10.0, 18.0);
     final bottomRadius = (width * 0.5).clamp(14.0, 28.0);
 
+    // Loaded capsules are empty slots (check mark removed — they fly away).
     if (capsule.loaded) {
-      return SizedBox(
-        width: width,
-        height: height,
-        child: Center(
-          child: Icon(
-            Icons.check_circle,
-            color: MagicSortTheme.success.withValues(alpha: 0.7),
-            size: (width * 0.55).clamp(22.0, 36.0),
-          ),
-        ),
-      );
+      return SizedBox(width: width, height: height);
     }
 
-    return GestureDetector(
+    final showActivated = activated || capsule.isComplete;
+    final asset = showActivated ? art.activatedAsset : art.idleAsset;
+
+    Widget tube = GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: const Duration(milliseconds: 220),
         width: width,
         height: height,
         padding: EdgeInsets.fromLTRB(padX, padTop, padX, padBottom),
@@ -68,52 +68,87 @@ class CapsuleWidget extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Colors.white.withValues(alpha: selected ? 0.18 : 0.08),
-              Colors.white.withValues(alpha: 0.03),
-            ],
+            colors: showActivated
+                ? [
+                    art.activatedGlow.withValues(alpha: 0.45),
+                    Colors.white.withValues(alpha: 0.08),
+                  ]
+                : [
+                    Colors.white.withValues(alpha: selected ? 0.18 : 0.08),
+                    Colors.white.withValues(alpha: 0.03),
+                  ],
           ),
           border: Border.all(
-            color: selected
-                ? MagicSortTheme.accent
-                : Colors.white.withValues(alpha: 0.35),
-            width: selected ? 2.5 : 1.5,
+            color: showActivated
+                ? art.activatedBorder
+                : selected
+                    ? MagicSortTheme.accent
+                    : Colors.white.withValues(alpha: 0.35),
+            width: showActivated || selected ? 2.5 : 1.5,
           ),
-          boxShadow: selected
+          boxShadow: showActivated
               ? [
                   BoxShadow(
-                    color: MagicSortTheme.accent.withValues(alpha: 0.35),
-                    blurRadius: 14,
+                    color: art.activatedGlow.withValues(alpha: 0.55),
+                    blurRadius: 18,
+                    spreadRadius: 1,
                   ),
                 ]
-              : null,
+              : selected
+                  ? [
+                      BoxShadow(
+                        color: MagicSortTheme.accent.withValues(alpha: 0.35),
+                        blurRadius: 14,
+                      ),
+                    ]
+                  : null,
         ),
         clipBehavior: Clip.hardEdge,
-        child: LayoutBuilder(
-          builder: (context, slotConstraints) {
-            final slotH = slotConstraints.maxHeight / Capsule.capacity;
-            final fittedChar = math.min(charSize, slotH * 0.85);
-            final topIndex = capsule.characters.length - 1;
-            return Column(
-              children: [
-                for (var i = Capsule.capacity - 1; i >= 0; i--)
-                  Expanded(
-                    child: Center(
-                      child: i < capsule.characters.length &&
-                              !(hideTopCharacter && i == topIndex)
-                          ? CharacterWidget(
-                              type: capsule.characters[i],
-                              size: fittedChar,
-                              lifted: selected && i == topIndex,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-              ],
-            );
-          },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (asset != null)
+              Positioned.fill(
+                child: Image.asset(
+                  asset,
+                  fit: BoxFit.fill,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const SizedBox.shrink(),
+                ),
+              ),
+            LayoutBuilder(
+              builder: (context, slotConstraints) {
+                final slotH = slotConstraints.maxHeight / Capsule.capacity;
+                final fittedChar = math.min(charSize, slotH * 0.85);
+                final topIndex = capsule.characters.length - 1;
+                return Column(
+                  children: [
+                    for (var i = Capsule.capacity - 1; i >= 0; i--)
+                      Expanded(
+                        child: Center(
+                          child: i < capsule.characters.length &&
+                                  !(hideTopCharacter && i == topIndex)
+                              ? CharacterWidget(
+                                  type: capsule.characters[i],
+                                  size: fittedChar,
+                                  lifted: selected && i == topIndex,
+                                  smiling: showActivated,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
         ),
       ),
     );
+
+    if (opacity < 1) {
+      tube = Opacity(opacity: opacity, child: tube);
+    }
+    return tube;
   }
 }

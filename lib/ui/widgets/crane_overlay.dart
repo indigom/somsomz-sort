@@ -1,34 +1,47 @@
 import 'package:flutter/material.dart';
 
 import '../../game/crane/crane_motion.dart';
-import '../../game/models/character_type.dart';
+import '../../game/models/capsule.dart';
+import '../assets/capsule_art.dart';
 import '../assets/crane_art.dart';
-import 'character_widget.dart';
+import 'capsule_widget.dart';
 
-/// Drives one claw grab-and-drop over the capsule board.
+/// Drives one claw grab-and-drop — now used to haul a completed **capsule**
+/// from the board into the rocket hatch.
 class CraneOverlay extends StatefulWidget {
   const CraneOverlay({
     super.key,
     required this.sourceGrab,
     required this.targetGrab,
-    required this.boardSize,
-    required this.cargoType,
+    required this.fieldSize,
+    required this.capsule,
+    required this.capsuleWidth,
+    required this.capsuleHeight,
     required this.characterSize,
     required this.onGrabbed,
     required this.onRelease,
     required this.onCompleted,
     this.art = CraneArt.placeholder,
+    this.dropShrink = true,
   });
 
   final Offset sourceGrab;
   final Offset targetGrab;
-  final Size boardSize;
-  final CharacterType cargoType;
+
+  /// Full playfield size (board + rocket) so the claw can travel off-board.
+  final Size fieldSize;
+
+  final Capsule capsule;
+  final double capsuleWidth;
+  final double capsuleHeight;
   final double characterSize;
   final VoidCallback onGrabbed;
   final VoidCallback onRelease;
   final VoidCallback onCompleted;
   final CraneArt art;
+
+  /// When releasing at the hatch, shrink the capsule into the rocket.
+  final bool dropShrink;
 
   @override
   State<CraneOverlay> createState() => _CraneOverlayState();
@@ -37,6 +50,7 @@ class CraneOverlay extends StatefulWidget {
 class _CraneOverlayState extends State<CraneOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final CraneArt _scaledArt;
   bool _grabbed = false;
   bool _released = false;
   bool _completed = false;
@@ -44,6 +58,8 @@ class _CraneOverlayState extends State<CraneOverlay>
   @override
   void initState() {
     super.initState();
+    final scale = CraneArt.scaleForCapsuleWidth(widget.capsuleWidth);
+    _scaledArt = widget.art.scaledBy(scale);
     _controller = AnimationController(
       vsync: this,
       duration: CraneTimeline.total,
@@ -83,10 +99,10 @@ class _CraneOverlayState extends State<CraneOverlay>
 
   @override
   Widget build(BuildContext context) {
-    final home = Offset(widget.boardSize.width * 0.5, 0);
+    final home = Offset(widget.fieldSize.width * 0.42, 0);
     final railY = 10.0;
     final retractedY = 28.0;
-    final art = widget.art;
+    final art = _scaledArt;
 
     return AnimatedBuilder(
       animation: _controller,
@@ -111,8 +127,6 @@ class _CraneOverlayState extends State<CraneOverlay>
           normalized: art.clawCableAttach,
           logicalSize: art.clawLogicalSize,
         );
-        // pose.trolley is the cable attach on the gantry; pin the trolley
-        // image so [trolleyCableAttach] sits on that point.
         final trolleyOrigin = Offset(
           pose.trolley.dx -
               art.trolleyLogicalSize.width * art.trolleyCableAttach.dx,
@@ -121,16 +135,32 @@ class _CraneOverlayState extends State<CraneOverlay>
         );
         final trolleyCableWorld = pose.trolley;
 
+        // Shrink capsule while the claw opens at the hatch.
+        var cargoScale = 1.0;
+        var cargoOpacity = 1.0;
+        if (widget.dropShrink &&
+            (pose.phase == CranePhase.openClaw ||
+                pose.phase == CranePhase.retract ||
+                pose.shouldHaveReleased)) {
+          final local = pose.phase == CranePhase.openClaw
+              ? pose.clawOpen
+              : 1.0;
+          cargoScale = (1.0 - 0.85 * local).clamp(0.08, 1.0);
+          cargoOpacity = (1.0 - local).clamp(0.0, 1.0);
+        }
+
+        final cargoW = widget.capsuleWidth * cargoScale;
+        final cargoH = widget.capsuleHeight * cargoScale;
+
         return IgnorePointer(
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              // Vector fallback (and cable line when no cable asset).
               Positioned.fill(
                 child: CustomPaint(
                   painter: CranePainter(
                     pose: pose,
-                    boardSize: widget.boardSize,
+                    boardSize: widget.fieldSize,
                     art: art,
                     railY: railY,
                     cableFrom: trolleyCableWorld,
@@ -141,6 +171,9 @@ class _CraneOverlayState extends State<CraneOverlay>
                     drawTrolley: art.trolleyAsset == null,
                     drawClaw: clawAsset == null,
                     drawCable: art.cableAsset == null,
+                    clawSpreadScale: CraneArt.scaleForCapsuleWidth(
+                      widget.capsuleWidth,
+                    ),
                   ),
                 ),
               ),
@@ -148,7 +181,7 @@ class _CraneOverlayState extends State<CraneOverlay>
                 Positioned(
                   left: 0,
                   top: railY - art.railLogicalSize.height / 2,
-                  width: widget.boardSize.width,
+                  width: widget.fieldSize.width,
                   height: art.railLogicalSize.height,
                   child: Image.asset(
                     art.railAsset!,
@@ -178,7 +211,7 @@ class _CraneOverlayState extends State<CraneOverlay>
                   top: trolleyCableWorld.dy,
                   width: art.cableLogicalWidth,
                   height: (clawCableWorld.dy - trolleyCableWorld.dy)
-                      .clamp(0.0, widget.boardSize.height),
+                      .clamp(0.0, widget.fieldSize.height),
                   child: Image.asset(
                     art.cableAsset!,
                     fit: BoxFit.fill,
@@ -201,14 +234,29 @@ class _CraneOverlayState extends State<CraneOverlay>
                         const SizedBox.shrink(),
                   ),
                 ),
-              // Stop drawing cargo once game state owns it at the target.
-              if (pose.carrying && !_released)
+              // Capsule cargo while the claw is carrying (and briefly shrinking).
+              if (pose.carrying ||
+                  (widget.dropShrink &&
+                      pose.shouldHaveReleased &&
+                      cargoOpacity > 0.02 &&
+                      pose.phase != CranePhase.retract))
                 Positioned(
-                  left: pose.claw.dx - widget.characterSize / 2,
-                  top: pose.claw.dy - widget.characterSize / 2,
-                  child: CharacterWidget(
-                    type: widget.cargoType,
-                    size: widget.characterSize,
+                  left: pose.claw.dx - cargoW / 2,
+                  top: pose.claw.dy - cargoH * 0.15,
+                  width: cargoW,
+                  height: cargoH,
+                  child: Opacity(
+                    opacity: cargoOpacity,
+                    child: CapsuleWidget(
+                      capsule: widget.capsule,
+                      selected: false,
+                      activated: true,
+                      width: cargoW,
+                      height: cargoH,
+                      characterSize: widget.characterSize * cargoScale,
+                      art: CapsuleArt.placeholder,
+                      onTap: () {},
+                    ),
                   ),
                 ),
             ],
@@ -233,6 +281,7 @@ class CranePainter extends CustomPainter {
     this.drawTrolley = true,
     this.drawClaw = true,
     this.drawCable = true,
+    this.clawSpreadScale = 1,
   });
 
   final CranePose pose;
@@ -245,6 +294,7 @@ class CranePainter extends CustomPainter {
   final bool drawTrolley;
   final bool drawClaw;
   final bool drawCable;
+  final double clawSpreadScale;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -263,7 +313,11 @@ class CranePainter extends CustomPainter {
     if (drawTrolley) {
       final t = pose.trolley;
       final trolley = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: t, width: 22, height: 12),
+        Rect.fromCenter(
+          center: t,
+          width: 22 * clawSpreadScale.clamp(0.8, 1.5),
+          height: 12 * clawSpreadScale.clamp(0.8, 1.5),
+        ),
         const Radius.circular(3),
       );
       canvas.drawRRect(trolley, Paint()..color = art.trolleyColor);
@@ -282,7 +336,7 @@ class CranePainter extends CustomPainter {
         cableTo,
         Paint()
           ..color = art.cableColor
-          ..strokeWidth = 2,
+          ..strokeWidth = 2 * clawSpreadScale.clamp(0.8, 1.4),
       );
     }
 
@@ -290,18 +344,23 @@ class CranePainter extends CustomPainter {
       final clawPaint = Paint()
         ..color = art.clawColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
+        ..strokeWidth = 3 * clawSpreadScale.clamp(0.8, 1.6)
         ..strokeCap = StrokeCap.round;
       final open = pose.clawOpen;
-      final spread = 6.0 + open * 10.0;
+      final spread = (6.0 + open * 10.0) * clawSpreadScale;
       final claw = pose.claw;
+      final tip = 10.0 * clawSpreadScale;
       final path = Path()
-        ..moveTo(claw.dx - spread, claw.dy + 10)
+        ..moveTo(claw.dx - spread, claw.dy + tip)
         ..quadraticBezierTo(claw.dx - 4, claw.dy + 2, claw.dx - 3, claw.dy - 2)
-        ..moveTo(claw.dx + spread, claw.dy + 10)
+        ..moveTo(claw.dx + spread, claw.dy + tip)
         ..quadraticBezierTo(claw.dx + 4, claw.dy + 2, claw.dx + 3, claw.dy - 2);
       canvas.drawPath(path, clawPaint);
-      canvas.drawCircle(claw, 3.2, Paint()..color = art.clawColor);
+      canvas.drawCircle(
+        claw,
+        3.2 * clawSpreadScale.clamp(0.8, 1.5),
+        Paint()..color = art.clawColor,
+      );
     }
   }
 

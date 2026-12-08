@@ -36,6 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   shared_preferences: ^2.5.5
   provider: ^6.1.5+1
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -61,9 +62,12 @@ flutter:
 
   assets:
     # Crane raster pack (see docs/crane-art-spec.md / CraneArt.bundled).
-    # Drop rail.png, trolley.png, claw_open.png, claw_closed.png here, then
-    # pass art: CraneArt.bundled into CraneOverlay.
     - assets/crane/
+    # Capsule idle/activated, character idle/smile, rocket front, SFX hooks.
+    - assets/capsules/
+    - assets/characters/
+    - assets/rocket/
+    - assets/audio/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

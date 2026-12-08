@@ -9,6 +9,7 @@ import 'package:magic_sort/game/models/capsule.dart';
 import 'package:magic_sort/game/models/character_type.dart';
 import 'package:magic_sort/game/models/game_state.dart';
 import 'package:magic_sort/game/progress/progress_store.dart';
+import 'package:magic_sort/ui/audio/sfx.dart';
 import 'package:magic_sort/ui/screens/game_screen.dart';
 import 'package:magic_sort/ui/theme.dart';
 import 'package:magic_sort/ui/widgets/game_dialogs.dart';
@@ -64,7 +65,10 @@ void main() {
     required Size surface,
     required GameState state,
   }) async {
-    final controller = GameController(progressStore: ProgressStore());
+    final controller = GameController(
+      progressStore: ProgressStore(),
+      sfx: Sfx.silent(),
+    );
     await controller.init();
     controller.debugLoadState(state);
 
