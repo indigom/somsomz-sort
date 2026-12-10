@@ -134,15 +134,19 @@ void main() {
       expect(c.capsules, a.capsules);
     });
 
-    test('timer scales fairly with level and stays positive', () {
+    test('timer is half the legacy budget (rounded) and scales with level', () {
       final t1 = generator.timerSecondsForLevel(1);
+      final t10 = generator.timerSecondsForLevel(10);
+      final t30 = generator.timerSecondsForLevel(30);
       final t50 = generator.timerSecondsForLevel(50);
       final t100 = generator.timerSecondsForLevel(100);
-      expect(t1, greaterThanOrEqualTo(50));
+      expect(t1, 28);
+      expect(t10, 35);
+      expect(t30, 79);
+      expect(t50, 109);
+      expect(t100, 177);
       expect(t50, greaterThan(t1));
       expect(t100, greaterThan(t50));
-      // Cap sanity: under ~8 minutes even at L100.
-      expect(t100, lessThan(8 * 60));
     });
 
     test('scramble depth increases into late bands', () {

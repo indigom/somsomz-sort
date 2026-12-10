@@ -57,15 +57,17 @@ class LevelGenerator {
       typeCountForLevel(level) + emptyCapsuleCountForLevel(level);
 
   /// Timer scales with types and scramble depth; stays fair through L100.
+  ///
+  /// Full budget is then halved (rounded) so L1 ≈ 28s and L100 ≈ 177s.
   int timerSecondsForLevel(int level) {
     final L = level.clamp(1, totalLevels);
     final types = typeCountForLevel(L);
     // Base for 3-type early levels, then grow with types and late-game depth.
-    // L1 ≈ 60s, mid ≈ 2–3 min, L100 ≈ ~4.5 min.
-    return 50 +
+    final full = 50 +
         (types - 3) * 25 +
         (L * 1.6).round() +
         (scrambleMovesForLevel(L) / 4).round();
+    return (full / 2).round();
   }
 
   /// How many reverse pours to scramble the solved board.
