@@ -19,11 +19,15 @@ class CharacterJump {
     required this.from,
     required this.to,
     required this.type,
+    this.count = 1,
   });
 
   final int from;
   final int to;
   final CharacterType type;
+
+  /// How many top-run characters moved together.
+  final int count;
 }
 
 /// Celebrate → crane-haul presentation for one completed capsule.
@@ -70,6 +74,9 @@ class GameController extends ChangeNotifier {
   CapsuleLoadFx? _loadFx;
   final List<int> _loadFxQueue = [];
   bool _soundEnabled = true;
+  int? _rejectTargetIndex;
+  int _rejectPulse = 0;
+  Timer? _rejectTimer;
 
   GameState? get state => _state;
   int get maxUnlockedLevel => _maxUnlocked;
@@ -78,6 +85,19 @@ class GameController extends ChangeNotifier {
   GameEngine get engine => _engine;
   Sfx get sfx => _sfx;
   bool get soundEnabled => _soundEnabled;
+
+  /// Capsule that briefly flashes when an illegal pour target is tapped.
+  int? get rejectTargetIndex => _rejectTargetIndex;
+
+  /// Monotonic pulse so UI can re-trigger reject animation.
+  int get rejectPulse => _rejectPulse;
+
+  @visibleForTesting
+  bool get debugHasUndoSnapshot => _undoSnapshot != null;
+
+  @visibleForTesting
+  List<Capsule>? get debugUndoCapsules =>
+      _undoSnapshot?.capsules.map((c) => c.copyWith()).toList();
 
   CharacterJump? get characterJump => _jump;
   bool get isJumpAnimating => _jump != null;
@@ -162,22 +182,45 @@ class GameController extends ChangeNotifier {
     }
 
     final from = current.selectedIndex!;
-    if (_engine.canMove(current.capsules, from, index)) {
+    final count = _engine.pourCount(current.capsules, from, index);
+    if (count > 0) {
       final type = current.capsules[from].top!;
       _undoSnapshot = UndoSnapshot.fromState(current);
-      final next = _engine.applyMove(current, Move(from, index));
+      final next = _engine.applyMove(
+        current,
+        Move(from, index, count: count),
+      );
       if (next == null) {
         _applyState(current.copyWith(clearSelection: true));
         return;
       }
-      // Immediate board apply + short jump lock.
-      _jump = CharacterJump(from: from, to: index, type: type);
+      // Immediate board apply + group jump lock (duration scales with count).
+      _jump = CharacterJump(
+        from: from,
+        to: index,
+        type: type,
+        count: count,
+      );
       _state = next;
       notifyListeners();
       return;
     }
 
-    _applyState(current.copyWith(clearSelection: true));
+    // Whole run does not fit (or type mismatch): keep selection, short reject.
+    _pulseReject(index);
+  }
+
+  void _pulseReject(int index) {
+    _rejectTimer?.cancel();
+    _rejectTargetIndex = index;
+    _rejectPulse++;
+    notifyListeners();
+    _rejectTimer = Timer(const Duration(milliseconds: 320), () {
+      if (_rejectTargetIndex == index) {
+        _rejectTargetIndex = null;
+        notifyListeners();
+      }
+    });
   }
 
   /// UI: jump arc finished.
@@ -235,7 +278,11 @@ class GameController extends ChangeNotifier {
   void undo() {
     final current = _state;
     final snap = _undoSnapshot;
-    if (current == null || !current.isPlaying) return;
+    if (current == null) return;
+    // Allow undo after a dead-end (primary recovery); not after a win/timeout.
+    if (current.isWon || current.outcome == LevelOutcome.failedTimeout) {
+      return;
+    }
     if (isBoardLocked) return;
     if (!current.undoAvailable || snap == null) return;
 
@@ -248,6 +295,10 @@ class GameController extends ChangeNotifier {
       outcome: LevelOutcome.playing,
     );
     _undoSnapshot = null;
+    // Dead-end may have cancelled the timer via _applyState — resume if needed.
+    if (_timer == null || !(_timer?.isActive ?? false)) {
+      _startTimer();
+    }
     notifyListeners();
   }
 
@@ -261,11 +312,13 @@ class GameController extends ChangeNotifier {
 
   void disposeController() {
     _timer?.cancel();
+    _rejectTimer?.cancel();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _rejectTimer?.cancel();
     unawaited(_sfx.dispose());
     super.dispose();
   }
@@ -315,6 +368,8 @@ class GameController extends ChangeNotifier {
     _loadFx = null;
     _loadFxQueue.clear();
     _queuedTap = null;
+    _rejectTimer?.cancel();
+    _rejectTargetIndex = null;
   }
 
   void _startTimer() {

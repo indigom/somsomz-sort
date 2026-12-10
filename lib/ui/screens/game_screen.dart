@@ -7,6 +7,7 @@ import '../../game/fx/capsule_load_fx.dart';
 import '../../game/layout/capsule_board_layout.dart';
 import '../../game/layout/playfield_layout.dart';
 import '../../game/level_config.dart';
+import '../../game/models/capsule.dart';
 import '../../game/models/game_state.dart';
 import '../assets/capsule_art.dart';
 import '../assets/crane_art.dart';
@@ -308,7 +309,8 @@ class _PlayfieldState extends State<_Playfield> {
                   final idx = start + i;
                   final capsule = state.capsules[idx];
                   final hideForHaul = hideHauledIndex == idx;
-                  final hideJumpTarget = jump != null && jump.to == idx;
+                  final hideJumpCount =
+                      jump != null && jump.to == idx ? jump.count : 0;
                   return Opacity(
                     opacity: hideForHaul ? 0 : 1,
                     child: CapsuleWidget(
@@ -318,10 +320,12 @@ class _PlayfieldState extends State<_Playfield> {
                           !(loadFx?.index == idx &&
                               loadFx?.phase == CapsuleLoadPhase.hauling &&
                               loadFx!.grabbed),
+                      rejecting: controller.rejectTargetIndex == idx,
+                      rejectPulse: controller.rejectPulse,
                       width: metrics.capsuleWidth,
                       height: metrics.capsuleHeight,
                       characterSize: metrics.characterSize,
-                      hideTopCharacter: hideJumpTarget,
+                      hideTopCount: hideJumpCount,
                       art: CapsuleArt.placeholder,
                       onTap: () => controller.tapCapsule(idx),
                     ),
@@ -370,9 +374,10 @@ class _PlayfieldState extends State<_Playfield> {
                           child: CharacterJumpOverlay(
                             key: ValueKey(
                               'jump-${jump.from}-${jump.to}-'
-                              '${identityHashCode(jump)}',
+                              '${jump.count}-${identityHashCode(jump)}',
                             ),
                             type: jump.type,
+                            count: jump.count,
                             from: anchors[jump.from].grabPoint,
                             to: _targetGrabPoint(
                               anchors[jump.to],
@@ -380,6 +385,8 @@ class _PlayfieldState extends State<_Playfield> {
                               metrics,
                             ),
                             size: metrics.characterSize,
+                            slotSpacing:
+                                metrics.capsuleHeight / Capsule.capacity,
                             onCompleted: controller.completeCharacterJump,
                           ),
                         ),

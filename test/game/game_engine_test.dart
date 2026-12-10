@@ -70,6 +70,58 @@ void main() {
     });
   });
 
+  group('topRun / pourCount', () {
+    test('topRunLength counts contiguous same-type from top', () {
+      const c = Capsule(
+        characters: [
+          CharacterType.coral,
+          CharacterType.aqua,
+          CharacterType.aqua,
+          CharacterType.aqua,
+        ],
+      );
+      expect(c.topRunLength, 3);
+      expect(c.isInTopRun(1), isTrue);
+      expect(c.isInTopRun(0), isFalse);
+    });
+
+    test('pours whole run onto empty', () {
+      final capsules = [
+        const Capsule(
+          characters: [
+            CharacterType.coral,
+            CharacterType.aqua,
+            CharacterType.aqua,
+          ],
+        ),
+        const Capsule(),
+      ];
+      expect(engine.pourCount(capsules, 0, 1), 2);
+    });
+
+    test('rejects pour when destination cannot fit the whole run', () {
+      final capsules = [
+        const Capsule(
+          characters: [
+            CharacterType.aqua,
+            CharacterType.aqua,
+            CharacterType.aqua,
+          ],
+        ),
+        const Capsule(
+          characters: [
+            CharacterType.coral,
+            CharacterType.aqua,
+            CharacterType.aqua,
+          ],
+        ),
+      ];
+      // Target has 1 free slot; run is 3 → illegal (no partial).
+      expect(engine.canMove(capsules, 0, 1), isFalse);
+      expect(engine.pourCount(capsules, 0, 1), 0);
+    });
+  });
+
   group('applyMove', () {
     test('pours one character and updates stacks', () {
       final state = _state([
@@ -83,7 +135,67 @@ void main() {
         CharacterType.aqua,
         CharacterType.aqua,
       ]);
+      expect(next.lastMove!.count, 1);
       expect(next.outcome, LevelOutcome.playing);
+    });
+
+    test('pours a 2-run together onto empty', () {
+      final state = _state([
+        const Capsule(
+          characters: [
+            CharacterType.coral,
+            CharacterType.aqua,
+            CharacterType.aqua,
+          ],
+        ),
+        const Capsule(),
+        const Capsule(characters: [CharacterType.lime]),
+      ], target: 3);
+      final next = engine.applyMove(state, const Move(0, 1))!;
+      expect(next.capsules[0].characters, [CharacterType.coral]);
+      expect(next.capsules[1].characters, [
+        CharacterType.aqua,
+        CharacterType.aqua,
+      ]);
+      expect(next.lastMove!.count, 2);
+    });
+
+    test('pours a 3-run onto matching top with room', () {
+      final state = _state([
+        const Capsule(
+          characters: [
+            CharacterType.aqua,
+            CharacterType.aqua,
+            CharacterType.aqua,
+          ],
+        ),
+        const Capsule(characters: [CharacterType.aqua]),
+        const Capsule(),
+      ]);
+      final next = engine.applyMove(state, const Move(0, 1))!;
+      expect(next.capsules[0].isEmpty, isTrue);
+      expect(next.capsules[1].isComplete, isTrue);
+      expect(next.lastMove!.count, 3);
+    });
+
+    test('applyMove returns null when whole run does not fit', () {
+      final state = _state([
+        const Capsule(
+          characters: [
+            CharacterType.aqua,
+            CharacterType.aqua,
+            CharacterType.aqua,
+          ],
+        ),
+        const Capsule(
+          characters: [
+            CharacterType.lime,
+            CharacterType.aqua,
+            CharacterType.aqua,
+          ],
+        ),
+      ]);
+      expect(engine.applyMove(state, const Move(0, 1)), isNull);
     });
 
     test('seals completed capsule until loadCapsule', () {
