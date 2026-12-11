@@ -18,6 +18,7 @@ import '../widgets/character_jump_overlay.dart';
 import '../widgets/crane_overlay.dart';
 import '../widgets/game_dialogs.dart';
 import '../widgets/rocket_panel.dart';
+import '../widgets/space_background.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
@@ -75,18 +76,7 @@ class _GameScreenState extends State<GameScreen> {
       body: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTapDown: (_) => controller.noteUserGesture(),
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF0B132B),
-                Color(0xFF1C2541),
-                Color(0xFF243B55),
-              ],
-            ),
-          ),
+        child: SpaceBackground(
           child: SafeArea(
             child: Column(
               children: [
@@ -468,11 +458,11 @@ class _TimerChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: danger
-            ? MagicSortTheme.danger.withValues(alpha: 0.25)
-            : Colors.white.withValues(alpha: 0.08),
+            ? MagicSortTheme.danger.withValues(alpha: 0.35)
+            : Colors.black.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: danger ? MagicSortTheme.danger : Colors.white24,
+          color: danger ? MagicSortTheme.danger : Colors.white38,
         ),
       ),
       child: Row(

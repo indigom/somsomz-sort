@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../controllers/game_controller.dart';
 import '../theme.dart';
+import '../widgets/space_background.dart';
 import 'level_select_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -13,19 +14,7 @@ class HomeScreen extends StatelessWidget {
     final ready = context.watch<GameController>().isReady;
 
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF0B132B),
-              Color(0xFF1C2541),
-              Color(0xFF3A506B),
-            ],
-          ),
-        ),
+      body: SpaceBackground(
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -48,7 +37,7 @@ class HomeScreen extends StatelessWidget {
                   '추락한 우주인들을 종류별로 모아\n로켓에 실어 보내세요!',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: MagicSortTheme.starlight.withValues(alpha: 0.75),
+                    color: MagicSortTheme.starlight.withValues(alpha: 0.85),
                     fontSize: 15,
                     height: 1.45,
                   ),

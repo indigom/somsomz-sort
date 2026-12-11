@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_sort/game/models/character_type.dart';
+import 'package:magic_sort/ui/assets/background_art.dart';
 import 'package:magic_sort/ui/assets/capsule_art.dart';
 import 'package:magic_sort/ui/assets/character_art.dart';
 import 'package:magic_sort/ui/assets/rocket_art.dart';
@@ -9,6 +10,15 @@ void main() {
   test('CapsuleArt placeholder has no raster paths', () {
     expect(CapsuleArt.placeholder.hasRasterArt, isFalse);
     expect(CapsuleArt.bundled.activatedAsset, 'assets/capsules/activated.png');
+  });
+
+  test('BackgroundArt bundled points at background.jpg', () {
+    expect(BackgroundArt.placeholder.hasRasterArt, isFalse);
+    expect(
+      BackgroundArt.bundled.imageAsset,
+      'assets/background/background.jpg',
+    );
+    expect(BackgroundArt.bundled.topScrimOpacity, greaterThanOrEqualTo(0.5));
   });
 
   test('RocketArt bundled points at front.png', () {

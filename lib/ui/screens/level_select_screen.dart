@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../controllers/game_controller.dart';
 import '../../game/level_config.dart';
 import '../theme.dart';
+import '../widgets/space_background.dart';
 import 'game_screen.dart';
 
 class LevelSelectScreen extends StatelessWidget {
@@ -24,14 +25,7 @@ class LevelSelectScreen extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [MagicSortTheme.spaceNavy, MagicSortTheme.deepSpace],
-          ),
-        ),
+      body: SpaceBackground(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
