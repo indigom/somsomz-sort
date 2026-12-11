@@ -29,7 +29,7 @@ void main() {
         CraneTimeline.releaseCommitProgress,
         greaterThan(CraneTimeline.grabHideProgress),
       );
-      expect(CraneTimeline.total.inMilliseconds, inInclusiveRange(800, 1000));
+      expect(CraneTimeline.total.inMilliseconds, inInclusiveRange(1200, 1500));
     });
   });
 

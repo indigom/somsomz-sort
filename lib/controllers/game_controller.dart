@@ -39,12 +39,15 @@ class CapsuleLoadFx {
 
   final int index;
 
-  /// Snapshot at celebrate start (board slot may clear on release).
+  /// Snapshot at celebrate start (board slot clears when haul begins).
   final Capsule capsule;
 
   CapsuleLoadPhase phase = CapsuleLoadPhase.celebrate;
   bool grabbed = false;
   bool released = false;
+
+  /// True once [GameEngine.loadCapsule] committed this capsule.
+  bool committed = false;
 }
 
 /// UI-facing controller: timer, selection, jump, capsule-load crane, SFX.
@@ -72,11 +75,14 @@ class GameController extends ChangeNotifier {
   CharacterJump? _jump;
   int? _queuedTap;
   CapsuleLoadFx? _loadFx;
-  final List<int> _loadFxQueue = [];
+  final List<CapsuleLoadFx> _loadFxQueue = [];
   bool _soundEnabled = true;
   int? _rejectTargetIndex;
   int _rejectPulse = 0;
   Timer? _rejectTimer;
+
+  /// All targets logically loaded; win dialog waits until haul FX finishes.
+  bool _pendingWin = false;
 
   GameState? get state => _state;
   int get maxUnlockedLevel => _maxUnlocked;
@@ -99,6 +105,9 @@ class GameController extends ChangeNotifier {
   List<Capsule>? get debugUndoCapsules =>
       _undoSnapshot?.capsules.map((c) => c.copyWith()).toList();
 
+  @visibleForTesting
+  bool get debugPendingWin => _pendingWin;
+
   CharacterJump? get characterJump => _jump;
   bool get isJumpAnimating => _jump != null;
 
@@ -107,7 +116,15 @@ class GameController extends ChangeNotifier {
   bool get isCraneHauling =>
       _loadFx != null && _loadFx!.phase == CapsuleLoadPhase.hauling;
 
-  bool get isBoardLocked => isJumpAnimating || isLoadFxAnimating;
+  /// True while any celebrate/haul is queued or active.
+  bool get hasPendingLoadFx =>
+      _loadFx != null || _loadFxQueue.isNotEmpty;
+
+  /// Jump arc briefly locks pours; crane haul does **not** lock the board.
+  bool get isBoardLocked => isJumpAnimating;
+
+  /// Clear / launch dialog should wait for this.
+  bool get isAwaitingClearPresentation => _pendingWin;
 
   Future<void> init() async {
     _maxUnlocked = await _progress.loadMaxUnlocked();
@@ -132,6 +149,7 @@ class GameController extends ChangeNotifier {
   void startLevel(int level) {
     _timer?.cancel();
     _resetFx();
+    _pendingWin = false;
     _state = _generator.generate(level);
     _undoSnapshot = null;
     _startTimer();
@@ -142,6 +160,7 @@ class GameController extends ChangeNotifier {
   void debugLoadState(GameState state) {
     _timer?.cancel();
     _resetFx();
+    _pendingWin = false;
     _state = state;
     _undoSnapshot = null;
     notifyListeners();
@@ -156,6 +175,7 @@ class GameController extends ChangeNotifier {
     unawaited(noteUserGesture());
     final current = _state;
     if (current == null || !current.isPlaying) return;
+    if (_pendingWin) return;
 
     if (isBoardLocked) {
       _queuedTap = index;
@@ -231,18 +251,19 @@ class GameController extends ChangeNotifier {
     if (after != null) {
       _enqueueLoadFxFrom(after);
     }
-    if (_loadFx == null && _loadFxQueue.isEmpty) {
-      _flushQueuedTap();
-    } else {
-      notifyListeners();
-    }
+    _flushQueuedTap();
+    notifyListeners();
   }
 
-  /// UI: celebrate hold finished → start crane haul.
+  /// UI: celebrate hold finished → commit load + start crane haul.
   void beginLoadFxHaul() {
     final fx = _loadFx;
+    final current = _state;
     if (fx == null || fx.phase != CapsuleLoadPhase.celebrate) return;
+    if (current == null) return;
+
     fx.phase = CapsuleLoadPhase.hauling;
+    _commitLoadForFx(fx, current);
     notifyListeners();
   }
 
@@ -253,38 +274,43 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Crane opens at the rocket — commit load into game state.
+  /// Crane opens at the rocket — visual only (board already committed).
   void commitLoadFxRelease() {
     final fx = _loadFx;
-    final current = _state;
-    if (fx == null || fx.released || current == null) return;
+    if (fx == null || fx.released) return;
     fx.released = true;
-    final next = _engine.loadCapsule(current, fx.index);
-    _applyState(next);
+    notifyListeners();
   }
 
-  /// Crane retract finished — next queued capsule or unlock input.
+  /// Crane retract finished — next queued capsule or finalize win.
   void completeLoadFx() {
     if (_loadFx == null) return;
     _loadFx = null;
     _startNextLoadFx();
     if (_loadFx == null) {
+      _finalizePendingWinIfReady();
       _flushQueuedTap();
-    } else {
-      notifyListeners();
     }
+    notifyListeners();
   }
 
   void undo() {
     final current = _state;
     final snap = _undoSnapshot;
     if (current == null) return;
-    // Allow undo after a dead-end (primary recovery); not after a win/timeout.
-    if (current.isWon || current.outcome == LevelOutcome.failedTimeout) {
+    // Allow undo after a dead-end; not after a win/timeout or pending clear.
+    if (current.isWon ||
+        current.outcome == LevelOutcome.failedTimeout ||
+        _pendingWin) {
       return;
     }
     if (isBoardLocked) return;
     if (!current.undoAvailable || snap == null) return;
+
+    // Abort in-flight / queued hauls — board snapshot is authoritative.
+    _loadFx = null;
+    _loadFxQueue.clear();
+    _pendingWin = false;
 
     _state = current.copyWith(
       capsules: snap.capsules.map((c) => c.copyWith()).toList(),
@@ -295,7 +321,6 @@ class GameController extends ChangeNotifier {
       outcome: LevelOutcome.playing,
     );
     _undoSnapshot = null;
-    // Dead-end may have cancelled the timer via _applyState — resume if needed.
     if (_timer == null || !(_timer?.isActive ?? false)) {
       _startTimer();
     }
@@ -326,39 +351,83 @@ class GameController extends ChangeNotifier {
   void _enqueueLoadFxFrom(GameState state) {
     for (final i in _engine.pendingLoadIndices(state)) {
       if (_loadFx?.index == i) continue;
-      if (_loadFxQueue.contains(i)) continue;
-      _loadFxQueue.add(i);
+      if (_loadFxQueue.any((fx) => fx.index == i)) continue;
+      if (i >= state.capsules.length || !state.capsules[i].isComplete) {
+        continue;
+      }
+      _loadFxQueue.add(
+        CapsuleLoadFx(
+          index: i,
+          capsule: state.capsules[i].copyWith(),
+        ),
+      );
     }
     _startNextLoadFx();
   }
 
   void _startNextLoadFx() {
     if (_loadFx != null) return;
-    if (_jump != null) return;
     if (_loadFxQueue.isEmpty) return;
 
-    final index = _loadFxQueue.removeAt(0);
+    final next = _loadFxQueue.removeAt(0);
     final current = _state;
+    // If undo / race cleared the complete before haul, skip.
     if (current == null ||
-        index >= current.capsules.length ||
-        !current.capsules[index].isComplete) {
-      _startNextLoadFx();
+        next.index >= current.capsules.length ||
+        (!current.capsules[next.index].isComplete && !next.committed)) {
+      // Still allow hauling if already committed (shouldn't be in queue).
+      if (!next.committed) {
+        _startNextLoadFx();
+        return;
+      }
+    }
+
+    _loadFx = next;
+    unawaited(_sfx.playWoohoo());
+  }
+
+  void _commitLoadForFx(CapsuleLoadFx fx, GameState current) {
+    if (fx.committed) return;
+    if (fx.index < 0 || fx.index >= current.capsules.length) {
+      fx.committed = true;
+      return;
+    }
+    if (!current.capsules[fx.index].isComplete) {
+      // Already loaded somehow — treat as committed.
+      fx.committed = true;
       return;
     }
 
-    _loadFx = CapsuleLoadFx(
-      index: index,
-      capsule: current.capsules[index].copyWith(),
-    );
-    unawaited(_sfx.playWoohoo());
-    notifyListeners();
+    final next = _engine.loadCapsule(current, fx.index);
+    fx.committed = true;
+    if (next.isWon) {
+      _pendingWin = true;
+      _state = next.copyWith(outcome: LevelOutcome.playing);
+    } else {
+      _state = next;
+    }
+  }
+
+  void _finalizePendingWinIfReady() {
+    if (!_pendingWin) return;
+    if (_loadFx != null || _loadFxQueue.isNotEmpty) return;
+    final current = _state;
+    if (current == null) return;
+    _pendingWin = false;
+    _state = current.copyWith(outcome: LevelOutcome.won);
+    _timer?.cancel();
+    unawaited(onLevelCleared());
   }
 
   void _flushQueuedTap() {
     final queued = _queuedTap;
     _queuedTap = null;
     final current = _state;
-    if (queued != null && current != null && current.isPlaying) {
+    if (queued != null &&
+        current != null &&
+        current.isPlaying &&
+        !_pendingWin &&
+        !isBoardLocked) {
       _handleTap(current, queued);
     }
   }
@@ -376,7 +445,14 @@ class GameController extends ChangeNotifier {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final current = _state;
-      if (current == null || !current.isPlaying) {
+      if (current == null) {
+        _timer?.cancel();
+        return;
+      }
+      // After all capsules are logically loaded, freeze the clock so the last
+      // haul FX can finish without an unfair timeout.
+      if (_pendingWin) return;
+      if (!current.isPlaying) {
         _timer?.cancel();
         return;
       }
@@ -389,12 +465,11 @@ class GameController extends ChangeNotifier {
     _state = next;
     if (!next.isPlaying) {
       _timer?.cancel();
-      // On win, keep the in-flight haul/jump so the last drop can finish.
-      // On lose, abort FX immediately.
       if (next.isWon) {
         unawaited(onLevelCleared());
       } else {
         _resetFx();
+        _pendingWin = false;
       }
     }
     notifyListeners();
