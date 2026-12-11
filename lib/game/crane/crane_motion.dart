@@ -128,15 +128,22 @@ class CranePose {
   final bool showCargo;
 }
 
-/// Hover point just above the rocket tip (same X as hatch, above mid-body).
+/// Hover point in the air above the rocket tip (same X as hatch).
+///
+/// Accounts for the capsule hanging below the claw so the held cargo sits
+/// above the tip — not covering the rocket body before release.
 Offset craneHoverAboveTarget({
   required Offset targetGrab,
   required double retractedClawY,
 }) {
-  // Sit above the hatch absorb point so the free-fall reads into the body,
-  // without parking all the way up at the rail.
-  final hoverY = math.max(retractedClawY + 24.0, targetGrab.dy - 108.0);
-  return Offset(targetGrab.dx, hoverY);
+  final span = (targetGrab.dy - retractedClawY).clamp(1.0, 4000.0);
+  // ~55% of the way from the rail toward the hatch, but always leave room
+  // above mid-body so the free-fall into the body is readable.
+  final hoverY = math.min(
+    retractedClawY + span * 0.55,
+    targetGrab.dy - 72.0,
+  );
+  return Offset(targetGrab.dx, math.max(retractedClawY + 24.0, hoverY));
 }
 
 /// Sample crane motion for one haul from [sourceGrab] to a drop above [targetGrab].

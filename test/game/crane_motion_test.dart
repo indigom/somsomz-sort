@@ -119,10 +119,11 @@ void main() {
       expect(atHover.carrying, isTrue);
     });
 
-    test('hover sits just above hatch, not parked at the rail', () {
-      expect(hover.dy, closeTo(target.dy - 108.0, 1));
-      expect(hover.dy, greaterThan(retracted + 20));
-      expect(hover.dy, lessThan(target.dy));
+    test('hover sits above hatch with air gap, not parked at the rail', () {
+      expect(hover.dy, lessThan(target.dy - 60));
+      expect(hover.dy, greaterThan(retracted + 40));
+      // Capsule hangs below claw — leave enough gap that cargo clears the tip.
+      expect(target.dy - hover.dy, greaterThanOrEqualTo(72));
     });
 
     test('drop falls toward hatch with shrink+fade; claw stays high', () {
