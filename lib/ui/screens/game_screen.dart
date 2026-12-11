@@ -410,14 +410,13 @@ class _PlayfieldState extends State<_Playfield> {
             // Crane is always visible (idle at home); haul job optional.
             Positioned.fill(
               child: CraneOverlay(
-                key: ValueKey(
-                  loadFx != null && loadFx.phase == CapsuleLoadPhase.hauling
-                      ? 'haul-${loadFx.index}-${identityHashCode(loadFx)}'
-                      : 'crane-idle',
-                ),
                 fieldSize: fieldSize,
                 capsuleWidth: metrics.capsuleWidth,
                 art: CraneArt.placeholder,
+                haulKey: loadFx != null &&
+                        loadFx.phase == CapsuleLoadPhase.hauling
+                    ? identityHashCode(loadFx)
+                    : null,
                 haul: loadFx != null &&
                         loadFx.phase == CapsuleLoadPhase.hauling &&
                         loadFx.index < anchors.length

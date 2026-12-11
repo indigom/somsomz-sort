@@ -14,6 +14,7 @@ class CraneOverlay extends StatefulWidget {
     required this.fieldSize,
     required this.capsuleWidth,
     this.haul,
+    this.haulKey,
     this.art = CraneArt.placeholder,
   });
 
@@ -25,6 +26,10 @@ class CraneOverlay extends StatefulWidget {
 
   /// Active haul job, or null for idle park.
   final CraneHaulJob? haul;
+
+  /// Stable identity for [haul]. Parent rebuilds often allocate a new
+  /// [CraneHaulJob]; only change this when a new haul should start.
+  final Object? haulKey;
 
   final CraneArt art;
 
@@ -94,8 +99,28 @@ class _CraneOverlayState extends State<CraneOverlay>
       _scaledArt = widget.art
           .scaledBy(CraneArt.scaleForCapsuleWidth(widget.capsuleWidth));
     }
-    if (!identical(oldWidget.haul, widget.haul)) {
+    // Restart only when the haul *identity* changes — not when the parent
+    // rebuilds with a freshly allocated [CraneHaulJob] for the same FX.
+    if (oldWidget.haulKey != widget.haulKey) {
       _syncHaul(widget.haul);
+    } else if (widget.haul != null && _activeHaul != null) {
+      // Freeze source grab from first frame; refresh hatch + callbacks.
+      final frozen = _activeHaul!;
+      final next = widget.haul!;
+      _activeHaul = CraneHaulJob(
+        sourceGrab: frozen.sourceGrab,
+        targetGrab: next.targetGrab,
+        capsule: frozen.capsule,
+        capsuleWidth: frozen.capsuleWidth,
+        capsuleHeight: frozen.capsuleHeight,
+        characterSize: frozen.characterSize,
+        onGrabbed: next.onGrabbed,
+        onRelease: next.onRelease,
+        onCompleted: next.onCompleted,
+        dropShrink: frozen.dropShrink,
+      );
+    } else if (widget.haul == null) {
+      _activeHaul = null;
     }
   }
 

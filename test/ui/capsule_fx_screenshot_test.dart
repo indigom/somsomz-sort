@@ -94,6 +94,7 @@ void main() {
                     fieldSize: const Size(360, 640),
                     capsuleWidth: 56,
                     art: CraneArt.placeholder,
+                    haulKey: 'shot-haul',
                     haul: CraneHaulJob(
                       sourceGrab: const Offset(76, 230),
                       targetGrab: const Offset(300, 250),
