@@ -30,10 +30,10 @@ class CraneTimeline {
     CranePhase.descendGrab: 0.10,
     CranePhase.closeClaw: 0.06,
     CranePhase.ascend: 0.10,
-    CranePhase.travelToTarget: 0.16,
-    CranePhase.openClaw: 0.08,
-    CranePhase.dropCargo: 0.20,
-    CranePhase.retract: 0.18,
+    CranePhase.travelToTarget: 0.15,
+    CranePhase.openClaw: 0.07,
+    CranePhase.dropCargo: 0.24,
+    CranePhase.retract: 0.16,
     CranePhase.done: 0.0,
   };
 
@@ -128,13 +128,14 @@ class CranePose {
   final bool showCargo;
 }
 
-/// Hover point above the rocket tip (same X as hatch, well above mid-body).
+/// Hover point just above the rocket tip (same X as hatch, above mid-body).
 Offset craneHoverAboveTarget({
   required Offset targetGrab,
   required double retractedClawY,
 }) {
-  // Keep the claw near the rail, clearly above the hatch absorb point.
-  final hoverY = math.min(retractedClawY + 36.0, targetGrab.dy - 88.0);
+  // Sit above the hatch absorb point so the free-fall reads into the body,
+  // without parking all the way up at the rail.
+  final hoverY = math.max(retractedClawY + 24.0, targetGrab.dy - 108.0);
   return Offset(targetGrab.dx, hoverY);
 }
 
@@ -210,7 +211,8 @@ CranePose sampleCranePose({
         _lerp(sourceGrab.dx, hover.dx, local),
         railY,
       );
-      claw = Offset(trolley.dx, retractedClawY);
+      // Descend toward hover height while crossing to the rocket column.
+      claw = Offset(trolley.dx, _lerp(retractedClawY, hover.dy, local));
       clawOpen = 0;
       carrying = true;
       cargo = claw;
@@ -231,8 +233,9 @@ CranePose sampleCranePose({
       carrying = false;
       final fallT = _easeIn(rawLocal);
       cargo = Offset(hover.dx, _lerp(hover.dy, targetGrab.dy, fallT));
-      cargoScale = (1.0 - 0.90 * rawLocal).clamp(0.08, 1.0);
-      cargoOpacity = (1.0 - rawLocal).clamp(0.0, 1.0);
+      // Shrink steadily; fade late so the capsule stays readable into the body.
+      cargoScale = (1.0 - 0.88 * rawLocal).clamp(0.08, 1.0);
+      cargoOpacity = (1.0 - _easeIn(rawLocal)).clamp(0.0, 1.0);
       showCargo = cargoOpacity > 0.02;
     case CranePhase.retract:
       trolley = Offset(

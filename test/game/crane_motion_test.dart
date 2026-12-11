@@ -115,7 +115,14 @@ void main() {
       );
       expect(atHover.claw.dx, closeTo(hover.dx, 8));
       expect(atHover.claw.dy, lessThan(target.dy - 40));
+      expect(atHover.claw.dy, greaterThan(retracted + 10));
       expect(atHover.carrying, isTrue);
+    });
+
+    test('hover sits just above hatch, not parked at the rail', () {
+      expect(hover.dy, closeTo(target.dy - 108.0, 1));
+      expect(hover.dy, greaterThan(retracted + 20));
+      expect(hover.dy, lessThan(target.dy));
     });
 
     test('drop falls toward hatch with shrink+fade; claw stays high', () {
