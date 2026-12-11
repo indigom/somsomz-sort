@@ -30,10 +30,10 @@ class CraneTimeline {
     CranePhase.descendGrab: 0.10,
     CranePhase.closeClaw: 0.06,
     CranePhase.ascend: 0.10,
-    CranePhase.travelToTarget: 0.15,
-    CranePhase.openClaw: 0.07,
-    CranePhase.dropCargo: 0.24,
-    CranePhase.retract: 0.16,
+    CranePhase.travelToTarget: 0.13,
+    CranePhase.openClaw: 0.06,
+    CranePhase.dropCargo: 0.28,
+    CranePhase.retract: 0.15,
     CranePhase.done: 0.0,
   };
 
@@ -240,9 +240,9 @@ CranePose sampleCranePose({
       carrying = false;
       final fallT = _easeIn(rawLocal);
       cargo = Offset(hover.dx, _lerp(hover.dy, targetGrab.dy, fallT));
-      // Shrink steadily; fade late so the capsule stays readable into the body.
-      cargoScale = (1.0 - 0.88 * rawLocal).clamp(0.08, 1.0);
-      cargoOpacity = (1.0 - _easeIn(rawLocal)).clamp(0.0, 1.0);
+      // Shrink/fade keyed to fall progress so cargo stays visible into mid-body.
+      cargoScale = (1.0 - 0.85 * fallT).clamp(0.1, 1.0);
+      cargoOpacity = (1.0 - math.pow(fallT, 2.4)).clamp(0.0, 1.0);
       showCargo = cargoOpacity > 0.02;
     case CranePhase.retract:
       trolley = Offset(
