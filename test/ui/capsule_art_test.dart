@@ -21,9 +21,13 @@ void main() {
     expect(BackgroundArt.bundled.topScrimOpacity, greaterThanOrEqualTo(0.5));
   });
 
-  test('RocketArt bundled points at front.png', () {
+  test('RocketArt bundled points at front.png and flame.png', () {
     expect(RocketArt.bundled.frontAsset, 'assets/rocket/front.png');
+    expect(RocketArt.bundled.flameAsset, 'assets/rocket/flame.png');
+    expect(RocketArt.bundled.hasFlameArt, isTrue);
+    expect(RocketArt.bundled.hatchPivot.dy, greaterThan(0.3));
     expect(RocketArt.placeholder.hasRasterArt, isFalse);
+    expect(RocketArt.placeholder.hasFlameArt, isFalse);
   });
 
   test('CharacterArt smile hooks default to null paths', () {

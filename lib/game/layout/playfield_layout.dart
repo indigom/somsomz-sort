@@ -45,12 +45,17 @@ PlayfieldSplit computePlayfieldSplit({
 }
 
 /// Logical size of the front-facing rocket art inside the panel.
+///
+/// [aspectWH] is width/height of the art canvas (bundled front+flame ≈ 0.59).
 SizeLike computeRocketFaceSize({
   required double panelWidth,
   required double panelHeight,
+  double aspectWH = 96 / 163,
 }) {
-  final w = (panelWidth * 0.92).clamp(72.0, 136.0);
-  final h = (w * 1.35).clamp(96.0, panelHeight * 0.55);
+  final safeAspect = aspectWH <= 0 ? 0.59 : aspectWH;
+  final w = (panelWidth * 0.95).clamp(72.0, 140.0);
+  // Taller face so the full rocket+flame canvas reads large in the column.
+  final h = (w / safeAspect).clamp(96.0, panelHeight * 0.72);
   return SizeLike(w, h);
 }
 
