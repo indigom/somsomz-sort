@@ -50,12 +50,20 @@ class RocketPanel extends StatelessWidget {
       width: width,
       child: Column(
         children: [
-          Text(
-            '$loadedCount / $targetCount',
-            style: TextStyle(
-              color: MagicSortTheme.starlight,
-              fontWeight: FontWeight.w700,
-              fontSize: (14 * scale).clamp(12.0, 16.0),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white38),
+            ),
+            child: Text(
+              '$loadedCount / $targetCount',
+              style: TextStyle(
+                color: MagicSortTheme.starlight,
+                fontWeight: FontWeight.w700,
+                fontSize: (14 * scale).clamp(12.0, 16.0),
+              ),
             ),
           ),
           const SizedBox(height: 6),
