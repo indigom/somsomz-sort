@@ -7,7 +7,7 @@ class CapsuleLoadFxTiming {
   /// Smile / activated capsule hold before the crane descends.
   static const Duration celebrate = Duration(milliseconds: 1000);
 
-  /// Crane haul reuses [CraneTimeline.total] (~1350ms, ~1.5× prior 900ms).
+  /// Crane haul reuses [CraneTimeline.total] (~1755ms, ~1.3× prior 1350ms).
   static Duration get haul => CraneTimeline.total;
 
   static Duration get total => celebrate + haul;
