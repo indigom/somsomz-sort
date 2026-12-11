@@ -3,15 +3,16 @@ import 'dart:ui' show Offset, Size;
 
 import '../layout/capsule_board_layout.dart';
 
-/// Animation phases for one claw grab-and-drop (~1.35s total).
+/// Animation phases for one claw grab-and-drop (~1.76s total).
 enum CranePhase {
   moveToSource,
   descendGrab,
   closeClaw,
   ascend,
   travelToTarget,
-  descendRelease,
   openClaw,
+  /// Capsule falls from hover toward hatch; claw stays above the rocket.
+  dropCargo,
   retract,
   done,
 }
@@ -20,19 +21,19 @@ enum CranePhase {
 class CraneTimeline {
   const CraneTimeline._();
 
-  /// Full grab → drop → retract cycle (~1.5× the previous 900ms haul).
-  static const Duration total = Duration(milliseconds: 1350);
+  /// Full grab → hover → drop → retract (~1.3× the previous 1350ms haul).
+  static const Duration total = Duration(milliseconds: 1755);
 
   /// Phase weights (must sum to 1.0).
   static const Map<CranePhase, double> weights = {
-    CranePhase.moveToSource: 0.16,
-    CranePhase.descendGrab: 0.12,
-    CranePhase.closeClaw: 0.08,
-    CranePhase.ascend: 0.12,
-    CranePhase.travelToTarget: 0.18,
-    CranePhase.descendRelease: 0.12,
+    CranePhase.moveToSource: 0.12,
+    CranePhase.descendGrab: 0.10,
+    CranePhase.closeClaw: 0.06,
+    CranePhase.ascend: 0.10,
+    CranePhase.travelToTarget: 0.16,
     CranePhase.openClaw: 0.08,
-    CranePhase.retract: 0.14,
+    CranePhase.dropCargo: 0.20,
+    CranePhase.retract: 0.18,
     CranePhase.done: 0.0,
   };
 
@@ -57,13 +58,14 @@ class CraneTimeline {
   }
 
   /// Progress (0…1) at which cargo should commit into game state (release).
+  /// Fires when the claw opens above the rocket (drop begins).
   static double get releaseCommitProgress {
     var cursor = 0.0;
     for (final entry in weights.entries) {
       if (entry.key == CranePhase.openClaw) return cursor;
       cursor += entry.value;
     }
-    return 0.78;
+    return 0.64;
   }
 
   /// Progress (0…1) at which the source top character becomes hidden (grabbed).
@@ -73,7 +75,7 @@ class CraneTimeline {
       if (entry.key == CranePhase.closeClaw) return cursor;
       cursor += entry.value;
     }
-    return 0.28;
+    return 0.22;
   }
 }
 
@@ -87,18 +89,22 @@ class CranePose {
     required this.hideSourceTop,
     required this.shouldHaveReleased,
     required this.phase,
+    required this.cargo,
+    required this.cargoScale,
+    required this.cargoOpacity,
+    required this.showCargo,
   });
 
   /// Carriage position on the gantry (above the board).
   final Offset trolley;
 
-  /// Claw / cargo world position (cable end).
+  /// Claw / tongs world position (cable end).
   final Offset claw;
 
   /// 0 = fully closed, 1 = fully open.
   final double clawOpen;
 
-  /// Whether the claw is holding the character visually.
+  /// Whether the claw is holding the capsule visually (pre-drop).
   final bool carrying;
 
   /// Source capsule should hide its top character (held by claw).
@@ -108,13 +114,36 @@ class CranePose {
   final bool shouldHaveReleased;
 
   final CranePhase phase;
+
+  /// Where the capsule is drawn (may diverge from [claw] during free-fall).
+  final Offset cargo;
+
+  /// Visual shrink while falling into the rocket (1 → small).
+  final double cargoScale;
+
+  /// Fade while falling into the rocket (1 → 0).
+  final double cargoOpacity;
+
+  /// Whether the hauled capsule sprite should be painted.
+  final bool showCargo;
 }
 
-/// Sample crane motion for one pour from [sourceGrab] to [targetGrab].
+/// Hover point above the rocket tip (same X as hatch, well above mid-body).
+Offset craneHoverAboveTarget({
+  required Offset targetGrab,
+  required double retractedClawY,
+}) {
+  // Keep the claw near the rail, clearly above the hatch absorb point.
+  final hoverY = math.min(retractedClawY + 36.0, targetGrab.dy - 88.0);
+  return Offset(targetGrab.dx, hoverY);
+}
+
+/// Sample crane motion for one haul from [sourceGrab] to a drop above [targetGrab].
 ///
 /// [home] is the idle trolley position (typically top-center, claw retracted).
 /// [railY] is the Y of the horizontal gantry rail.
 /// [retractedClawY] is the claw Y when the cable is short (parked under rail).
+/// [targetGrab] is the hatch / mid-body absorb point the capsule falls toward.
 CranePose sampleCranePose({
   required double t,
   required Offset sourceGrab,
@@ -126,14 +155,23 @@ CranePose sampleCranePose({
   final resolved = CraneTimeline.phaseAt(t);
   final phase = resolved.phase;
   final local = _smooth(resolved.local);
+  final rawLocal = resolved.local.clamp(0.0, 1.0);
 
   final grabHide = t >= CraneTimeline.grabHideProgress;
   final released = t >= CraneTimeline.releaseCommitProgress;
+  final hover = craneHoverAboveTarget(
+    targetGrab: targetGrab,
+    retractedClawY: retractedClawY,
+  );
 
   Offset trolley;
   Offset claw;
   double clawOpen;
   bool carrying;
+  Offset cargo;
+  double cargoScale = 1.0;
+  double cargoOpacity = 1.0;
+  bool showCargo;
 
   switch (phase) {
     case CranePhase.moveToSource:
@@ -141,58 +179,85 @@ CranePose sampleCranePose({
         _lerp(home.dx, sourceGrab.dx, local),
         railY,
       );
-      claw = Offset(trolley.dx, _lerp(retractedClawY, retractedClawY, 1));
+      claw = Offset(trolley.dx, retractedClawY);
       clawOpen = 1;
       carrying = false;
+      cargo = claw;
+      showCargo = false;
     case CranePhase.descendGrab:
       trolley = Offset(sourceGrab.dx, railY);
       claw = Offset(sourceGrab.dx, _lerp(retractedClawY, sourceGrab.dy, local));
       clawOpen = 1;
       carrying = false;
+      cargo = claw;
+      showCargo = false;
     case CranePhase.closeClaw:
       trolley = Offset(sourceGrab.dx, railY);
       claw = sourceGrab;
       clawOpen = 1 - local;
       carrying = local > 0.55;
+      cargo = claw;
+      showCargo = carrying;
     case CranePhase.ascend:
       trolley = Offset(sourceGrab.dx, railY);
       claw = Offset(sourceGrab.dx, _lerp(sourceGrab.dy, retractedClawY, local));
       clawOpen = 0;
       carrying = true;
+      cargo = claw;
+      showCargo = true;
     case CranePhase.travelToTarget:
       trolley = Offset(
-        _lerp(sourceGrab.dx, targetGrab.dx, local),
+        _lerp(sourceGrab.dx, hover.dx, local),
         railY,
       );
       claw = Offset(trolley.dx, retractedClawY);
       clawOpen = 0;
       carrying = true;
-    case CranePhase.descendRelease:
-      trolley = Offset(targetGrab.dx, railY);
-      claw = Offset(targetGrab.dx, _lerp(retractedClawY, targetGrab.dy, local));
-      clawOpen = 0;
-      carrying = true;
+      cargo = claw;
+      showCargo = true;
     case CranePhase.openClaw:
-      trolley = Offset(targetGrab.dx, railY);
-      claw = targetGrab;
+      // Hover above the rocket; tongs open and release the capsule.
+      trolley = Offset(hover.dx, railY);
+      claw = hover;
       clawOpen = local;
       carrying = local < 0.35;
+      cargo = hover;
+      showCargo = true;
+    case CranePhase.dropCargo:
+      // Claw stays open above the rocket; capsule falls with ease-in gravity.
+      trolley = Offset(hover.dx, railY);
+      claw = hover;
+      clawOpen = 1;
+      carrying = false;
+      final fallT = _easeIn(rawLocal);
+      cargo = Offset(hover.dx, _lerp(hover.dy, targetGrab.dy, fallT));
+      cargoScale = (1.0 - 0.90 * rawLocal).clamp(0.08, 1.0);
+      cargoOpacity = (1.0 - rawLocal).clamp(0.0, 1.0);
+      showCargo = cargoOpacity > 0.02;
     case CranePhase.retract:
       trolley = Offset(
-        _lerp(targetGrab.dx, home.dx, local),
+        _lerp(hover.dx, home.dx, local),
         railY,
       );
       claw = Offset(
         trolley.dx,
-        _lerp(targetGrab.dy, retractedClawY, math.min(1, local * 1.4)),
+        _lerp(hover.dy, retractedClawY, math.min(1, local * 1.4)),
       );
       clawOpen = 1;
       carrying = false;
+      cargo = claw;
+      cargoScale = 0.08;
+      cargoOpacity = 0;
+      showCargo = false;
     case CranePhase.done:
       trolley = Offset(home.dx, railY);
       claw = Offset(home.dx, retractedClawY);
       clawOpen = 1;
       carrying = false;
+      cargo = claw;
+      cargoScale = 0.08;
+      cargoOpacity = 0;
+      showCargo = false;
   }
 
   return CranePose(
@@ -203,6 +268,10 @@ CranePose sampleCranePose({
     hideSourceTop: grabHide && !released,
     shouldHaveReleased: released,
     phase: phase,
+    cargo: cargo,
+    cargoScale: cargoScale,
+    cargoOpacity: cargoOpacity,
+    showCargo: showCargo,
   );
 }
 
@@ -290,4 +359,10 @@ double _lerp(double a, double b, double t) => a + (b - a) * t;
 double _smooth(double t) {
   final x = t.clamp(0.0, 1.0);
   return x * x * (3 - 2 * x);
+}
+
+/// Ease-in (accelerate) for free-fall feel.
+double _easeIn(double t) {
+  final x = t.clamp(0.0, 1.0);
+  return x * x;
 }

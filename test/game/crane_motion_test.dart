@@ -24,12 +24,16 @@ void main() {
       expect(CraneTimeline.phaseAt(1).phase, CranePhase.done);
     });
 
-    test('release happens after grab in the timeline', () {
+    test('release happens after grab; haul is ~1.3× prior 1350ms', () {
       expect(
         CraneTimeline.releaseCommitProgress,
         greaterThan(CraneTimeline.grabHideProgress),
       );
-      expect(CraneTimeline.total.inMilliseconds, inInclusiveRange(1200, 1500));
+      expect(CraneTimeline.total.inMilliseconds, 1755);
+      expect(
+        CraneTimeline.total.inMilliseconds / 1350,
+        closeTo(1.3, 0.01),
+      );
     });
   });
 
@@ -39,6 +43,11 @@ void main() {
     const home = Offset(100, 0);
     const railY = 10.0;
     const retracted = 28.0;
+
+    final hover = craneHoverAboveTarget(
+      targetGrab: target,
+      retractedClawY: retracted,
+    );
 
     test('starts open above the board and ends retracted at home', () {
       final start = sampleCranePose(
@@ -52,6 +61,7 @@ void main() {
       expect(start.clawOpen, 1);
       expect(start.carrying, isFalse);
       expect(start.hideSourceTop, isFalse);
+      expect(start.showCargo, isFalse);
 
       final end = sampleCranePose(
         t: 1,
@@ -64,11 +74,12 @@ void main() {
       expect(end.phase, CranePhase.done);
       expect(end.carrying, isFalse);
       expect(end.trolley.dx, closeTo(home.dx, 0.01));
+      expect(end.showCargo, isFalse);
     });
 
-    test('hides source and carries mid-flight; releases near the end', () {
+    test('hides source and carries mid-flight; releases at hover open', () {
       final mid = sampleCranePose(
-        t: 0.55,
+        t: 0.45,
         sourceGrab: source,
         targetGrab: target,
         home: home,
@@ -89,9 +100,62 @@ void main() {
       );
       expect(afterRelease.shouldHaveReleased, isTrue);
       expect(afterRelease.hideSourceTop, isFalse);
+      expect(afterRelease.claw.dy, lessThan(target.dy - 40));
     });
 
-    test('claw reaches both source and target Y (two-row reach)', () {
+    test('travels to hover above rocket, not down onto the hatch', () {
+      // End of travelToTarget (just before openClaw).
+      final atHover = sampleCranePose(
+        t: CraneTimeline.releaseCommitProgress - 0.001,
+        sourceGrab: source,
+        targetGrab: target,
+        home: home,
+        railY: railY,
+        retractedClawY: retracted,
+      );
+      expect(atHover.claw.dx, closeTo(hover.dx, 8));
+      expect(atHover.claw.dy, lessThan(target.dy - 40));
+      expect(atHover.carrying, isTrue);
+    });
+
+    test('drop falls toward hatch with shrink+fade; claw stays high', () {
+      // Mid dropCargo.
+      var cursor = 0.0;
+      for (final e in CraneTimeline.weights.entries) {
+        if (e.key == CranePhase.dropCargo) break;
+        cursor += e.value;
+      }
+      final midDropT = cursor + CraneTimeline.weights[CranePhase.dropCargo]! * 0.5;
+      final falling = sampleCranePose(
+        t: midDropT,
+        sourceGrab: source,
+        targetGrab: target,
+        home: home,
+        railY: railY,
+        retractedClawY: retracted,
+      );
+      expect(falling.phase, CranePhase.dropCargo);
+      expect(falling.claw.dy, closeTo(hover.dy, 4));
+      expect(falling.cargo.dy, greaterThan(falling.claw.dy));
+      expect(falling.cargo.dy, lessThan(target.dy + 1));
+      expect(falling.cargoScale, lessThan(1.0));
+      expect(falling.cargoOpacity, lessThan(1.0));
+      expect(falling.showCargo, isTrue);
+      expect(falling.clawOpen, 1);
+
+      final endDrop = sampleCranePose(
+        t: cursor + CraneTimeline.weights[CranePhase.dropCargo]! - 0.001,
+        sourceGrab: source,
+        targetGrab: target,
+        home: home,
+        railY: railY,
+        retractedClawY: retracted,
+      );
+      expect(endDrop.cargo.dy, closeTo(target.dy, 6));
+      expect(endDrop.cargoOpacity, lessThan(0.15));
+    });
+
+    test('claw reaches source Y on grab', () {
       final atSource = sampleCranePose(
         t: CraneTimeline.grabHideProgress + 0.01,
         sourceGrab: source,
@@ -101,18 +165,6 @@ void main() {
         retractedClawY: retracted,
       );
       expect(atSource.claw.dy, closeTo(source.dy, 8));
-
-      // Just before openClaw — still descending onto target.
-      final atTarget = sampleCranePose(
-        t: CraneTimeline.releaseCommitProgress - 0.001,
-        sourceGrab: source,
-        targetGrab: target,
-        home: home,
-        railY: railY,
-        retractedClawY: retracted,
-      );
-      expect(atTarget.claw.dx, closeTo(target.dx, 8));
-      expect(atTarget.claw.dy, closeTo(target.dy, 8));
     });
   });
 

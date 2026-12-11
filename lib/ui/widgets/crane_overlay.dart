@@ -7,7 +7,7 @@ import '../assets/crane_art.dart';
 import 'capsule_widget.dart';
 
 /// Always-on gantry crane. When [haul] is null the claw rests at home; when
-/// set it plays one grab → rocket drop → return-to-home cycle.
+/// set it plays one grab → hover above rocket → drop → return-to-home cycle.
 class CraneOverlay extends StatefulWidget {
   const CraneOverlay({
     super.key,
@@ -37,7 +37,7 @@ class CraneOverlay extends StatefulWidget {
   State<CraneOverlay> createState() => _CraneOverlayState();
 }
 
-/// One capsule haul from board lift point into the rocket hatch.
+/// One capsule haul from board lift point; drops from above the rocket hatch.
 class CraneHaulJob {
   const CraneHaulJob({
     required this.sourceGrab,
@@ -49,10 +49,11 @@ class CraneHaulJob {
     required this.onGrabbed,
     required this.onRelease,
     required this.onCompleted,
-    this.dropShrink = true,
   });
 
   final Offset sourceGrab;
+
+  /// Hatch / mid-body absorb point the free-falling capsule aims for.
   final Offset targetGrab;
   final Capsule capsule;
   final double capsuleWidth;
@@ -61,7 +62,6 @@ class CraneHaulJob {
   final VoidCallback onGrabbed;
   final VoidCallback onRelease;
   final VoidCallback onCompleted;
-  final bool dropShrink;
 }
 
 class _CraneOverlayState extends State<CraneOverlay>
@@ -117,7 +117,6 @@ class _CraneOverlayState extends State<CraneOverlay>
         onGrabbed: next.onGrabbed,
         onRelease: next.onRelease,
         onCompleted: next.onCompleted,
-        dropShrink: frozen.dropShrink,
       );
     } else if (widget.haul == null) {
       _activeHaul = null;
@@ -210,19 +209,8 @@ class _CraneOverlayState extends State<CraneOverlay>
         );
         final trolleyCableWorld = pose.trolley;
 
-        var cargoScale = 1.0;
-        var cargoOpacity = 1.0;
-        if (haul != null &&
-            haul.dropShrink &&
-            (pose.phase == CranePhase.openClaw ||
-                pose.phase == CranePhase.retract ||
-                pose.shouldHaveReleased)) {
-          final local =
-              pose.phase == CranePhase.openClaw ? pose.clawOpen : 1.0;
-          cargoScale = (1.0 - 0.85 * local).clamp(0.08, 1.0);
-          cargoOpacity = (1.0 - local).clamp(0.0, 1.0);
-        }
-
+        final cargoScale = pose.cargoScale;
+        final cargoOpacity = pose.cargoOpacity;
         final cargoW = (haul?.capsuleWidth ?? widget.capsuleWidth) * cargoScale;
         final cargoH =
             (haul?.capsuleHeight ?? widget.capsuleWidth * 3) * cargoScale;
@@ -309,15 +297,10 @@ class _CraneOverlayState extends State<CraneOverlay>
                         const SizedBox.shrink(),
                   ),
                 ),
-              if (haul != null &&
-                  (pose.carrying ||
-                      (haul.dropShrink &&
-                          pose.shouldHaveReleased &&
-                          cargoOpacity > 0.02 &&
-                          pose.phase != CranePhase.retract)))
+              if (haul != null && pose.showCargo)
                 Positioned(
-                  left: pose.claw.dx - cargoW / 2,
-                  top: pose.claw.dy - cargoH * 0.15,
+                  left: pose.cargo.dx - cargoW / 2,
+                  top: pose.cargo.dy - cargoH * 0.15,
                   width: cargoW,
                   height: cargoH,
                   child: Opacity(
