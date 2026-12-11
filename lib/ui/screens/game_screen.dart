@@ -48,6 +48,7 @@ class _GameScreenState extends State<GameScreen> {
     final local = RocketPanel.hatchLocalOffset(
       panelWidth: rocketBox.size.width,
       panelHeight: rocketBox.size.height,
+      art: RocketArt.bundled,
     );
     final global = rocketBox.localToGlobal(local);
     return playfieldBox.globalToLocal(global);
@@ -393,7 +394,7 @@ class _PlayfieldState extends State<_Playfield> {
                   targetCount: state.targetLoadCount,
                   villainProgress: state.villainProgress,
                   launching: state.isWon,
-                  art: RocketArt.placeholder,
+                  art: RocketArt.bundled,
                 ),
               ],
             ),

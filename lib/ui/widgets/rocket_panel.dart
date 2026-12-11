@@ -13,7 +13,7 @@ class RocketPanel extends StatelessWidget {
     required this.villainProgress,
     required this.launching,
     this.width = 120,
-    this.art = RocketArt.placeholder,
+    this.art = RocketArt.bundled,
   });
 
   final int loadedCount;
@@ -27,13 +27,14 @@ class RocketPanel extends StatelessWidget {
   static Offset hatchLocalOffset({
     required double panelWidth,
     required double panelHeight,
-    RocketArt art = RocketArt.placeholder,
+    RocketArt art = RocketArt.bundled,
   }) {
     final face = computeRocketFaceSize(
       panelWidth: panelWidth,
       panelHeight: panelHeight,
+      aspectWH: art.canvasAspect,
     );
-    // Rocket sits bottom-center; hatch near top of the face art.
+    // Rocket sits bottom-center; absorb point near mid-body of the face art.
     final faceLeft = (panelWidth - face.width) / 2;
     final faceTop = panelHeight - face.height - 4;
     return Offset(
@@ -74,6 +75,7 @@ class RocketPanel extends StatelessWidget {
                 final face = computeRocketFaceSize(
                   panelWidth: width,
                   panelHeight: h,
+                  aspectWH: art.canvasAspect,
                 );
                 final villainY =
                     villainProgress.clamp(0.0, 1.0) * (h - face.height - 8);
@@ -110,17 +112,15 @@ class RocketPanel extends StatelessWidget {
                     Align(
                       alignment: Alignment.bottomCenter,
                       child: AnimatedSlide(
-                        duration: const Duration(milliseconds: 900),
+                        duration: const Duration(milliseconds: 1100),
                         curve: Curves.easeIn,
-                        offset: launching ? const Offset(0, -2.2) : Offset.zero,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 700),
-                          opacity: launching ? 0.0 : 1.0,
-                          child: _FrontRocket(
-                            width: face.width,
-                            height: face.height,
-                            art: art,
-                          ),
+                        offset:
+                            launching ? const Offset(0, -2.4) : Offset.zero,
+                        child: _FrontRocket(
+                          width: face.width,
+                          height: face.height,
+                          art: art,
+                          showFlame: launching,
                         ),
                       ),
                     ),
@@ -135,45 +135,136 @@ class RocketPanel extends StatelessWidget {
   }
 }
 
-class _FrontRocket extends StatelessWidget {
+class _FrontRocket extends StatefulWidget {
   const _FrontRocket({
     required this.width,
     required this.height,
     required this.art,
+    required this.showFlame,
   });
 
   final double width;
   final double height;
   final RocketArt art;
+  final bool showFlame;
+
+  @override
+  State<_FrontRocket> createState() => _FrontRocketState();
+}
+
+class _FrontRocketState extends State<_FrontRocket>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _flicker = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.showFlame) {
+      _flicker.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _FrontRocket oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.showFlame && !_flicker.isAnimating) {
+      _flicker.repeat(reverse: true);
+    } else if (!widget.showFlame && _flicker.isAnimating) {
+      _flicker
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _flicker.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (art.frontAsset != null) {
-      return Image.asset(
-        art.frontAsset!,
-        width: width,
-        height: height,
-        fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) =>
-            _PlaceholderRocket(width: width, height: height),
+    final art = widget.art;
+    if (art.frontAsset == null) {
+      return _PlaceholderRocket(
+        width: widget.width,
+        height: widget.height,
+        showFlame: widget.showFlame,
       );
     }
-    return _PlaceholderRocket(width: width, height: height);
+
+    return SizedBox(
+      width: widget.width,
+      height: widget.height,
+      child: Stack(
+        fit: StackFit.expand,
+        alignment: Alignment.center,
+        children: [
+          // Flame under body — same canvas size so nozzle alignment is baked in.
+          if (art.flameAsset != null)
+            AnimatedBuilder(
+              animation: _flicker,
+              builder: (context, child) {
+                final t = widget.showFlame ? _flicker.value : 0.0;
+                final opacity = widget.showFlame ? (0.82 + 0.18 * t) : 0.0;
+                final scale = widget.showFlame ? (0.96 + 0.08 * t) : 0.92;
+                return Opacity(
+                  opacity: opacity,
+                  child: Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.bottomCenter,
+                    child: child,
+                  ),
+                );
+              },
+              child: Image.asset(
+                art.flameAsset!,
+                width: widget.width,
+                height: widget.height,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
+              ),
+            ),
+          Image.asset(
+            art.frontAsset!,
+            width: widget.width,
+            height: widget.height,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (context, error, stackTrace) => _PlaceholderRocket(
+              width: widget.width,
+              height: widget.height,
+              showFlame: widget.showFlame,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
 /// Simple front-facing rocket silhouette (nose up).
 class _PlaceholderRocket extends StatelessWidget {
-  const _PlaceholderRocket({required this.width, required this.height});
+  const _PlaceholderRocket({
+    required this.width,
+    required this.height,
+    this.showFlame = false,
+  });
 
   final double width;
   final double height;
+  final bool showFlame;
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
       size: Size(width, height),
-      painter: _FrontRocketPainter(),
+      painter: _FrontRocketPainter(showFlame: showFlame),
       child: SizedBox(
         width: width,
         height: height,
@@ -187,6 +278,10 @@ class _PlaceholderRocket extends StatelessWidget {
 }
 
 class _FrontRocketPainter extends CustomPainter {
+  _FrontRocketPainter({required this.showFlame});
+
+  final bool showFlame;
+
   @override
   void paint(Canvas canvas, Size size) {
     final body = Path()
@@ -239,25 +334,27 @@ class _FrontRocketPainter extends CustomPainter {
     canvas.drawPath(leftFin, fin);
     canvas.drawPath(rightFin, fin);
 
-    final flame = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFFFFD60A), Color(0xFFFF6B6B)],
-      ).createShader(
-        Rect.fromLTWH(
-          size.width * 0.35,
-          size.height * 0.72,
-          size.width * 0.3,
-          size.height * 0.26,
-        ),
-      );
-    final flamePath = Path()
-      ..moveTo(size.width * 0.38, size.height * 0.72)
-      ..lineTo(size.width * 0.5, size.height * 0.98)
-      ..lineTo(size.width * 0.62, size.height * 0.72)
-      ..close();
-    canvas.drawPath(flamePath, flame);
+    if (showFlame) {
+      final flame = Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFD60A), Color(0xFFFF6B6B)],
+        ).createShader(
+          Rect.fromLTWH(
+            size.width * 0.35,
+            size.height * 0.72,
+            size.width * 0.3,
+            size.height * 0.26,
+          ),
+        );
+      final flamePath = Path()
+        ..moveTo(size.width * 0.38, size.height * 0.72)
+        ..lineTo(size.width * 0.5, size.height * 0.98)
+        ..lineTo(size.width * 0.62, size.height * 0.72)
+        ..close();
+      canvas.drawPath(flamePath, flame);
+    }
 
     final glow = Paint()
       ..color = MagicSortTheme.accent.withValues(alpha: 0.28)
@@ -270,7 +367,8 @@ class _FrontRocketPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _FrontRocketPainter oldDelegate) =>
+      oldDelegate.showFlame != showFlame;
 }
 
 class _VillainPack extends StatelessWidget {

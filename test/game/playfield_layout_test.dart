@@ -32,7 +32,16 @@ void main() {
       final face = computeRocketFaceSize(panelWidth: 120, panelHeight: 400);
       expect(face.width, greaterThanOrEqualTo(96));
       expect(face.height, greaterThan(face.width));
-      expect(face.height, lessThanOrEqualTo(400 * 0.55 + 1));
+      expect(face.height, lessThanOrEqualTo(400 * 0.72 + 1));
+    });
+
+    test('respects bundled canvas aspect (taller face)', () {
+      final face = computeRocketFaceSize(
+        panelWidth: 120,
+        panelHeight: 500,
+        aspectWH: 911 / 1545,
+      );
+      expect(face.height / face.width, closeTo(1545 / 911, 0.15));
     });
   });
 }
