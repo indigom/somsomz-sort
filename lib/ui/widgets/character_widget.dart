@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../game/models/character_type.dart';
 import '../assets/character_art.dart';
+import '../theme.dart';
 
 /// Placeholder character drawn with widgets (easy to swap for Image.asset).
 class CharacterWidget extends StatelessWidget {
@@ -11,12 +12,20 @@ class CharacterWidget extends StatelessWidget {
     this.size = 36,
     this.lifted = false,
     this.smiling = false,
+    this.sticky = false,
+    this.groupSelected = false,
   });
 
   final CharacterType type;
   final double size;
   final bool lifted;
   final bool smiling;
+
+  /// Visually glued to the character above (same-type run).
+  final bool sticky;
+
+  /// Part of the selected top-run highlight.
+  final bool groupSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +49,7 @@ class CharacterWidget extends StatelessWidget {
       face = Text(glyph, style: TextStyle(fontSize: size * 0.48));
     }
 
+    final highlight = lifted || groupSelected;
     final child = Container(
       width: size,
       height: size,
@@ -51,14 +61,27 @@ class CharacterWidget extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: art.primary.withValues(alpha: smiling ? 0.65 : 0.45),
-            blurRadius: smiling ? 14 : (lifted ? 12 : 6),
+            color: art.primary.withValues(
+              alpha: smiling ? 0.65 : (highlight ? 0.7 : 0.45),
+            ),
+            blurRadius: smiling ? 14 : (highlight ? 14 : 6),
             offset: const Offset(0, 3),
           ),
+          if (sticky)
+            BoxShadow(
+              color: art.primary.withValues(alpha: 0.55),
+              blurRadius: 2,
+              offset: Offset(0, -size * 0.12),
+              spreadRadius: 1,
+            ),
         ],
         border: Border.all(
-          color: smiling ? Colors.white54 : Colors.white24,
-          width: smiling ? 2 : 1.5,
+          color: smiling
+              ? Colors.white54
+              : highlight
+                  ? MagicSortTheme.accent
+                  : Colors.white24,
+          width: smiling || highlight ? 2.2 : 1.5,
         ),
       ),
       alignment: Alignment.center,
@@ -69,7 +92,11 @@ class CharacterWidget extends StatelessWidget {
       return AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
-        transform: Matrix4.translationValues(0, lifted ? -size * 0.22 : 0, 0),
+        transform: Matrix4.translationValues(
+          0,
+          highlight ? -size * 0.18 : 0,
+          0,
+        ),
         child: child,
       );
     }

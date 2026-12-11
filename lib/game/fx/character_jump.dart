@@ -1,14 +1,24 @@
-/// Short arc used when a character pours between capsules (no crane).
+/// Short arc used when characters pour between capsules (no crane).
 class CharacterJumpTiming {
   const CharacterJumpTiming._();
 
-  static const Duration duration = Duration(milliseconds: 280);
+  static const Duration base = Duration(milliseconds: 280);
+
+  /// Extra time per additional character in a group pour (slight stagger).
+  static const Duration stagger = Duration(milliseconds: 55);
+
+  static Duration durationForCount(int count) {
+    final extra = (count - 1).clamp(0, 3);
+    return base + stagger * extra;
+  }
+
+  /// Back-compat alias for single-character pours.
+  static Duration get duration => base;
 }
 
 /// Ease for jump height (peak near mid-flight).
 double characterJumpArc(double t) {
   final x = t.clamp(0.0, 1.0);
-  // Smooth up-down parabola peaking at 1.
   return 4 * x * (1 - x);
 }
 

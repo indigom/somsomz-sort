@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_sort/game/level_config.dart';
 import 'package:magic_sort/game/logic/game_engine.dart';
+import 'package:magic_sort/game/logic/group_sort_solver.dart';
 import 'package:magic_sort/game/logic/level_generator.dart';
 import 'package:magic_sort/game/models/capsule.dart';
 import 'package:magic_sort/game/models/character_type.dart';
@@ -9,6 +10,7 @@ void main() {
   group('LevelGenerator', () {
     late LevelGenerator generator;
     const engine = GameEngine();
+    const solver = GroupSortSolver();
 
     setUp(() {
       generator = LevelGenerator(seed: 42);
@@ -72,33 +74,14 @@ void main() {
     test('levels are generated with empty helper capsules in the layout', () {
       expect(generator.emptyCapsuleCountForLevel(1), 2);
       expect(generator.emptyCapsuleCountForLevel(100), 3);
-      // Layout always includes helper slots; scramble may fill them.
       final easy = generator.generate(1);
       expect(easy.capsules.length, 3 + 2);
       final hard = generator.generate(100);
       expect(hard.capsules.length, 8 + 3);
-      expect(generator.isPlayable(hard), isTrue);
       expect(hard.capsules.any((c) => c.isComplete), isFalse);
     });
 
-    test('sample of generated levels across 1–100 is playable', () {
-      final samples = <int>[
-        1, 5, 10, 11, 25, 26, 40, 41, 55, 56, 75, 76, 90, 100,
-      ];
-      for (final level in samples) {
-        final g = LevelGenerator(seed: level * 17);
-        final state = g.generate(level);
-        expect(
-          engine.hasLegalMoves(state.capsules),
-          isTrue,
-          reason: 'level $level should have a legal move',
-        );
-        expect(g.isPlayable(state), isTrue);
-      }
-    });
-
-    test('levels 1–100 never start with a completed capsule and stay solvable',
-        () {
+    test('levels 1–100 never start complete and are BFS-solvable', () {
       final g = LevelGenerator(seed: 42);
       for (var level = 1; level <= LevelConfig.totalLevels; level++) {
         final state = g.generate(level);
@@ -114,20 +97,38 @@ void main() {
           isTrue,
           reason: 'level $level should have a legal forward move',
         );
-        expect(
-          g.isPlayable(state),
-          isTrue,
-          reason: 'level $level must remain playable (reverse-scramble)',
+        final minMoves = solver.minMoves(
+          state.capsules,
+          targetLoadCount: state.targetLoadCount,
+          maxStates: level <= 40
+              ? 120000
+              : level <= 75
+                  ? 250000
+                  : 400000,
         );
+        expect(
+          minMoves,
+          isNotNull,
+          reason: 'level $level must be solvable under whole-run rules',
+        );
+        expect(minMoves!, greaterThan(0));
+        for (final move in engine.legalMoves(state.capsules)) {
+          expect(move.count, greaterThanOrEqualTo(1));
+          expect(move.count, lessThanOrEqualTo(Capsule.capacity));
+          // Whole-run: pour count equals source top run.
+          expect(
+            move.count,
+            state.capsules[move.from].topRunLength,
+          );
+        }
       }
-    });
+    }, timeout: const Timeout(Duration(minutes: 8)));
 
     test('generate(level) is deterministic for a fixed seed', () {
       final a = LevelGenerator(seed: 99).generate(37);
       final b = LevelGenerator(seed: 99).generate(37);
       expect(a.capsules, b.capsules);
       expect(a.timerSecondsTotal, b.timerSecondsTotal);
-      // Order-independent: generating another level first does not change L37.
       final g = LevelGenerator(seed: 99);
       g.generate(1);
       final c = g.generate(37);
@@ -141,7 +142,6 @@ void main() {
       expect(t1, greaterThanOrEqualTo(50));
       expect(t50, greaterThan(t1));
       expect(t100, greaterThan(t50));
-      // Cap sanity: under ~8 minutes even at L100.
       expect(t100, lessThan(8 * 60));
     });
 

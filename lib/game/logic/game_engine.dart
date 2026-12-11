@@ -3,10 +3,19 @@ import '../models/game_state.dart';
 import '../models/move.dart';
 
 /// Pure ball-sort rules, independent of Flutter UI.
+///
+/// Top same-type runs move **as a whole**. If the destination lacks space for
+/// the entire run, the pour is illegal (no partial moves).
 class GameEngine {
   const GameEngine();
 
-  /// Whether the top character of [from] can move onto [to].
+  /// Size of the top run that would pour from [from] onto [to] (0 = illegal).
+  int pourCount(List<Capsule> capsules, int from, int to) {
+    if (!canMove(capsules, from, to)) return 0;
+    return capsules[from].topRunLength;
+  }
+
+  /// Whether the entire top run of [from] can move onto [to].
   bool canMove(List<Capsule> capsules, int from, int to) {
     if (from == to) return false;
     if (from < 0 || to < 0 || from >= capsules.length || to >= capsules.length) {
@@ -18,7 +27,9 @@ class GameEngine {
     // Completed capsules wait for load FX — treat as sealed.
     if (source.isComplete || target.isComplete) return false;
     if (source.isEmpty) return false;
-    if (target.isFull) return false;
+    final run = source.topRunLength;
+    if (run <= 0) return false;
+    if (target.freeSlots < run) return false;
     if (target.isEmpty) return true;
     return target.top == source.top;
   }
@@ -27,8 +38,9 @@ class GameEngine {
     final moves = <Move>[];
     for (var from = 0; from < capsules.length; from++) {
       for (var to = 0; to < capsules.length; to++) {
-        if (canMove(capsules, from, to)) {
-          moves.add(Move(from, to));
+        final n = pourCount(capsules, from, to);
+        if (n > 0) {
+          moves.add(Move(from, to, count: n));
         }
       }
     }
@@ -38,23 +50,24 @@ class GameEngine {
   bool hasLegalMoves(List<Capsule> capsules) =>
       legalMoves(capsules).isNotEmpty;
 
-  /// Apply a move. Returns null if illegal.
+  /// Apply a whole-run pour. Returns null if illegal.
   ///
   /// Capsules that become [Capsule.isComplete] stay on the board (sealed) so
-  /// the UI can play celebrate → fly-to-rocket FX. Call [loadCapsule] when the
+  /// the UI can play celebrate → crane-haul FX. Call [loadCapsule] when the
   /// FX finishes to mark them loaded.
   GameState? applyMove(GameState state, Move move) {
     if (!state.isPlaying) return null;
-    if (!canMove(state.capsules, move.from, move.to)) return null;
+    final count = pourCount(state.capsules, move.from, move.to);
+    if (count <= 0) return null;
 
     final capsules = state.capsules.map((c) => c.copyWith()).toList();
-    final moving = capsules[move.from].top!;
-    capsules[move.from] = capsules[move.from].withTopRemoved();
-    capsules[move.to] = capsules[move.to].withTopAdded(moving);
+    final type = capsules[move.from].top!;
+    capsules[move.from] = capsules[move.from].withTopRunRemoved(count);
+    capsules[move.to] = capsules[move.to].withTopRunAdded(type, count);
 
     final next = state.copyWith(
       capsules: capsules,
-      lastMove: move,
+      lastMove: Move(move.from, move.to, count: count),
       clearSelection: true,
       outcome: LevelOutcome.playing,
     );
@@ -94,7 +107,6 @@ class GameEngine {
   }
 
   GameState _withDeadEndCheck(GameState state) {
-    // Still-sortable content (not complete / not loaded).
     final unsorted = state.capsules.any(
       (c) => !c.loaded && !c.isComplete && c.characters.isNotEmpty,
     );

@@ -16,8 +16,10 @@ class CapsuleWidget extends StatelessWidget {
     this.width = 56,
     this.height = 180,
     this.characterSize,
-    this.hideTopCharacter = false,
+    this.hideTopCount = 0,
     this.activated = false,
+    this.rejecting = false,
+    this.rejectPulse = 0,
     this.art = CapsuleArt.placeholder,
     this.opacity = 1,
   });
@@ -28,10 +30,18 @@ class CapsuleWidget extends StatelessWidget {
   final double width;
   final double height;
   final double? characterSize;
-  final bool hideTopCharacter;
+
+  /// Hide this many top characters while a jump overlay carries them.
+  final int hideTopCount;
 
   /// Completed capsule celebrating (glow + smiling faces). No checkmark.
   final bool activated;
+
+  /// Short illegal-target feedback (shake + red flash).
+  final bool rejecting;
+
+  /// Bumps to re-trigger [rejecting] animation when the same capsule is hit again.
+  final int rejectPulse;
 
   final CapsuleArt art;
   final double opacity;
@@ -45,18 +55,26 @@ class CapsuleWidget extends StatelessWidget {
     final topRadius = (width * 0.32).clamp(10.0, 18.0);
     final bottomRadius = (width * 0.5).clamp(14.0, 28.0);
 
-    // Loaded capsules are empty slots (check mark removed — they fly away).
+    // Loaded capsules are empty slots (they fly away via crane FX).
     if (capsule.loaded) {
       return SizedBox(width: width, height: height);
     }
 
     final showActivated = activated || capsule.isComplete;
     final asset = showActivated ? art.activatedAsset : art.idleAsset;
+    final topRun = capsule.topRunLength;
+    final borderColor = showActivated
+        ? art.activatedBorder
+        : rejecting
+            ? const Color(0xFFE85D5D)
+            : selected
+                ? MagicSortTheme.accent
+                : Colors.white.withValues(alpha: 0.35);
 
     Widget tube = GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 160),
         width: width,
         height: height,
         padding: EdgeInsets.fromLTRB(padX, padTop, padX, padBottom),
@@ -73,18 +91,19 @@ class CapsuleWidget extends StatelessWidget {
                     art.activatedGlow.withValues(alpha: 0.45),
                     Colors.white.withValues(alpha: 0.08),
                   ]
-                : [
-                    Colors.white.withValues(alpha: selected ? 0.18 : 0.08),
-                    Colors.white.withValues(alpha: 0.03),
-                  ],
+                : rejecting
+                    ? [
+                        const Color(0xFFE85D5D).withValues(alpha: 0.28),
+                        Colors.white.withValues(alpha: 0.04),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: selected ? 0.18 : 0.08),
+                        Colors.white.withValues(alpha: 0.03),
+                      ],
           ),
           border: Border.all(
-            color: showActivated
-                ? art.activatedBorder
-                : selected
-                    ? MagicSortTheme.accent
-                    : Colors.white.withValues(alpha: 0.35),
-            width: showActivated || selected ? 2.5 : 1.5,
+            color: borderColor,
+            width: showActivated || selected || rejecting ? 2.5 : 1.5,
           ),
           boxShadow: showActivated
               ? [
@@ -94,14 +113,22 @@ class CapsuleWidget extends StatelessWidget {
                     spreadRadius: 1,
                   ),
                 ]
-              : selected
+              : rejecting
                   ? [
                       BoxShadow(
-                        color: MagicSortTheme.accent.withValues(alpha: 0.35),
-                        blurRadius: 14,
+                        color: const Color(0xFFE85D5D).withValues(alpha: 0.45),
+                        blurRadius: 12,
                       ),
                     ]
-                  : null,
+                  : selected
+                      ? [
+                          BoxShadow(
+                            color:
+                                MagicSortTheme.accent.withValues(alpha: 0.35),
+                            blurRadius: 14,
+                          ),
+                        ]
+                      : null,
         ),
         clipBehavior: Clip.hardEdge,
         child: Stack(
@@ -119,24 +146,35 @@ class CapsuleWidget extends StatelessWidget {
             LayoutBuilder(
               builder: (context, slotConstraints) {
                 final slotH = slotConstraints.maxHeight / Capsule.capacity;
-                final fittedChar = math.min(charSize, slotH * 0.85);
-                final topIndex = capsule.characters.length - 1;
-                return Column(
+                final fittedChar = math.min(charSize, slotH * 0.92);
+                // Overlap same-type neighbors so they look glued together.
+                final stickyOverlap = fittedChar * 0.28;
+                final n = capsule.characters.length;
+                final hideFrom = n - hideTopCount;
+
+                return Stack(
                   children: [
-                    for (var i = Capsule.capacity - 1; i >= 0; i--)
-                      Expanded(
-                        child: Center(
-                          child: i < capsule.characters.length &&
-                                  !(hideTopCharacter && i == topIndex)
-                              ? CharacterWidget(
-                                  type: capsule.characters[i],
-                                  size: fittedChar,
-                                  lifted: selected && i == topIndex,
-                                  smiling: showActivated,
-                                )
-                              : const SizedBox.shrink(),
+                    for (var i = 0; i < n; i++)
+                      if (i < hideFrom)
+                        Positioned(
+                          left: (slotConstraints.maxWidth - fittedChar) / 2,
+                          // Bottom-aligned stack; sticky pairs pull toward each other.
+                          bottom: _stackBottom(
+                            index: i,
+                            slotH: slotH,
+                            charSize: fittedChar,
+                            stickyOverlap: stickyOverlap,
+                          ),
+                          child: CharacterWidget(
+                            type: capsule.characters[i],
+                            size: fittedChar,
+                            lifted: selected && capsule.isInTopRun(i),
+                            groupSelected:
+                                selected && capsule.isInTopRun(i) && topRun > 1,
+                            sticky: capsule.sticksToAbove(i),
+                            smiling: showActivated,
+                          ),
                         ),
-                      ),
                   ],
                 );
               },
@@ -146,9 +184,78 @@ class CapsuleWidget extends StatelessWidget {
       ),
     );
 
+    if (rejecting) {
+      tube = _RejectShake(
+        key: ValueKey('reject-$rejectPulse'),
+        child: tube,
+      );
+    }
+
     if (opacity < 1) {
       tube = Opacity(opacity: opacity, child: tube);
     }
     return tube;
+  }
+
+  double _stackBottom({
+    required int index,
+    required double slotH,
+    required double charSize,
+    required double stickyOverlap,
+  }) {
+    // Base position: slot centers from the bottom.
+    var y = index * slotH + (slotH - charSize) / 2;
+    // Pull consecutive same-type characters together.
+    var pull = 0.0;
+    for (var j = 0; j < index; j++) {
+      if (capsule.sticksToAbove(j)) {
+        pull += stickyOverlap;
+      }
+    }
+    return y - pull;
+  }
+}
+
+/// Brief horizontal shake for illegal pour targets.
+class _RejectShake extends StatefulWidget {
+  const _RejectShake({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_RejectShake> createState() => _RejectShakeState();
+}
+
+class _RejectShakeState extends State<_RejectShake>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  )..forward();
+
+  late final Animation<double> _offset = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 0, end: -6), weight: 1),
+    TweenSequenceItem(tween: Tween(begin: -6, end: 6), weight: 2),
+    TweenSequenceItem(tween: Tween(begin: 6, end: -4), weight: 2),
+    TweenSequenceItem(tween: Tween(begin: -4, end: 3), weight: 2),
+    TweenSequenceItem(tween: Tween(begin: 3, end: 0), weight: 1),
+  ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _offset,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(_offset.value, 0),
+        child: child,
+      ),
+      child: widget.child,
+    );
   }
 }
