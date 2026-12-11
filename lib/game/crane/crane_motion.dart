@@ -3,7 +3,7 @@ import 'dart:ui' show Offset, Size;
 
 import '../layout/capsule_board_layout.dart';
 
-/// Animation phases for one claw grab-and-drop (~0.9s total).
+/// Animation phases for one claw grab-and-drop (~1.35s total).
 enum CranePhase {
   moveToSource,
   descendGrab,
@@ -20,8 +20,8 @@ enum CranePhase {
 class CraneTimeline {
   const CraneTimeline._();
 
-  /// Target total duration for the full grab → drop → retract cycle.
-  static const Duration total = Duration(milliseconds: 900);
+  /// Full grab → drop → retract cycle (~1.5× the previous 900ms haul).
+  static const Duration total = Duration(milliseconds: 1350);
 
   /// Phase weights (must sum to 1.0).
   static const Map<CranePhase, double> weights = {

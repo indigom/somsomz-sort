@@ -134,7 +134,8 @@ class _GameScreenState extends State<GameScreen> {
                         label: '되돌리기',
                         enabled: state.undoAvailable &&
                             state.isPlaying &&
-                            !locked,
+                            !locked &&
+                            !controller.isAwaitingClearPresentation,
                         onTap: controller.undo,
                       ),
                       const SizedBox(width: 10),
@@ -176,8 +177,9 @@ class _GameScreenState extends State<GameScreen> {
     GameController controller,
     GameState state,
   ) {
-    if (state.isPlaying) {
-      _handledOutcome = null;
+    // Defer clear dialog until the last haul FX finishes.
+    if (state.isPlaying || controller.isAwaitingClearPresentation) {
+      if (state.isPlaying) _handledOutcome = null;
       return;
     }
     if (_handledOutcome == state.outcome) return;
@@ -405,27 +407,34 @@ class _PlayfieldState extends State<_Playfield> {
                 ),
               ],
             ),
-            if (loadFx != null &&
-                loadFx.phase == CapsuleLoadPhase.hauling &&
-                loadFx.index < anchors.length)
-              Positioned.fill(
-                child: CraneOverlay(
-                  key: ValueKey(
-                    'haul-${loadFx.index}-${identityHashCode(loadFx)}',
-                  ),
-                  sourceGrab: anchors[loadFx.index].liftPoint,
-                  targetGrab: widget.hatchInPlayfield(),
-                  fieldSize: fieldSize,
-                  capsule: loadFx.capsule,
-                  capsuleWidth: metrics.capsuleWidth,
-                  capsuleHeight: metrics.capsuleHeight,
-                  characterSize: metrics.characterSize,
-                  art: CraneArt.placeholder,
-                  onGrabbed: controller.markLoadFxGrabbed,
-                  onRelease: controller.commitLoadFxRelease,
-                  onCompleted: controller.completeLoadFx,
+            // Crane is always visible (idle at home); haul job optional.
+            Positioned.fill(
+              child: CraneOverlay(
+                key: ValueKey(
+                  loadFx != null && loadFx.phase == CapsuleLoadPhase.hauling
+                      ? 'haul-${loadFx.index}-${identityHashCode(loadFx)}'
+                      : 'crane-idle',
                 ),
+                fieldSize: fieldSize,
+                capsuleWidth: metrics.capsuleWidth,
+                art: CraneArt.placeholder,
+                haul: loadFx != null &&
+                        loadFx.phase == CapsuleLoadPhase.hauling &&
+                        loadFx.index < anchors.length
+                    ? CraneHaulJob(
+                        sourceGrab: anchors[loadFx.index].liftPoint,
+                        targetGrab: widget.hatchInPlayfield(),
+                        capsule: loadFx.capsule,
+                        capsuleWidth: metrics.capsuleWidth,
+                        capsuleHeight: metrics.capsuleHeight,
+                        characterSize: metrics.characterSize,
+                        onGrabbed: controller.markLoadFxGrabbed,
+                        onRelease: controller.commitLoadFxRelease,
+                        onCompleted: controller.completeLoadFx,
+                      )
+                    : null,
               ),
+            ),
           ],
         );
       },

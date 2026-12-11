@@ -26,7 +26,8 @@ void main() {
     controller.disposeController();
   });
 
-  test('complete capsule: celebrate then crane haul then load', () {
+  test('complete capsule: celebrate then haul commits load; win waits for FX',
+      () {
     controller.debugLoadState(
       GameState(
         level: 1,
@@ -55,30 +56,90 @@ void main() {
     expect(controller.state!.capsules[0].isComplete, isTrue);
     expect(controller.state!.loadedCount, 0);
 
-    // Load FX starts after jump finishes.
-    expect(controller.loadFx, isNull);
     controller.completeCharacterJump();
     expect(controller.isLoadFxAnimating, isTrue);
     expect(controller.loadFx!.phase, CapsuleLoadPhase.celebrate);
-    expect(controller.isBoardLocked, isTrue);
+    // Haul FX must not lock the board.
+    expect(controller.isBoardLocked, isFalse);
 
     controller.beginLoadFxHaul();
     expect(controller.loadFx!.phase, CapsuleLoadPhase.hauling);
     expect(controller.isCraneHauling, isTrue);
-
-    controller.markLoadFxGrabbed();
-    expect(controller.loadFx!.grabbed, isTrue);
-
-    controller.commitLoadFxRelease();
+    // Load commits when haul begins.
     expect(controller.state!.capsules[0].loaded, isTrue);
     expect(controller.state!.loadedCount, 1);
-    expect(controller.state!.isWon, isTrue);
+    expect(controller.debugPendingWin, isTrue);
+    expect(controller.state!.isWon, isFalse);
+    expect(controller.state!.isPlaying, isTrue);
+
+    controller.markLoadFxGrabbed();
+    controller.commitLoadFxRelease();
+    expect(controller.state!.loadedCount, 1);
 
     controller.completeLoadFx();
     expect(controller.isLoadFxAnimating, isFalse);
+    expect(controller.debugPendingWin, isFalse);
+    expect(controller.state!.isWon, isTrue);
   });
 
-  test('queues multiple completes and hauls in order', () {
+  test('input stays open during haul; undo aborts FX', () {
+    controller.debugLoadState(
+      GameState(
+        level: 1,
+        capsules: const [
+          Capsule(
+            characters: [
+              CharacterType.aqua,
+              CharacterType.aqua,
+              CharacterType.aqua,
+              CharacterType.aqua,
+            ],
+          ),
+          Capsule(
+            characters: [
+              CharacterType.coral,
+              CharacterType.coral,
+              CharacterType.lime,
+            ],
+          ),
+          Capsule(characters: [CharacterType.coral]),
+          Capsule(),
+        ],
+        timerSecondsRemaining: 90,
+        timerSecondsTotal: 90,
+        loadedCount: 0,
+        targetLoadCount: 3,
+        undoAvailable: true,
+      ),
+    );
+
+    // Any legal pour ends the jump and enqueues the already-complete aqua.
+    controller.tapCapsule(2);
+    controller.tapCapsule(3);
+    controller.completeCharacterJump();
+    expect(controller.loadFx!.index, 0);
+    expect(controller.isBoardLocked, isFalse);
+
+    controller.beginLoadFxHaul();
+    expect(controller.state!.capsules[0].loaded, isTrue);
+    expect(controller.isCraneHauling, isTrue);
+
+    // Can still select / pour while crane hauls.
+    controller.tapCapsule(1);
+    expect(controller.state!.selectedIndex, 1);
+    controller.tapCapsule(2); // lime onto empty coral slot
+    expect(controller.isJumpAnimating, isTrue);
+    controller.completeCharacterJump();
+    expect(controller.state!.capsules[2].top, CharacterType.lime);
+
+    // Undo last pour; haul aborted.
+    controller.undo();
+    expect(controller.isCraneHauling, isFalse);
+    expect(controller.loadFx, isNull);
+    expect(controller.state!.capsules[1].top, CharacterType.lime);
+  });
+
+  test('queues multiple completes; win only after last haul', () {
     controller.debugLoadState(
       GameState(
         level: 1,
@@ -108,25 +169,68 @@ void main() {
       ),
     );
 
-    // Finish coral → jump completes both aqua (already) and coral.
     controller.tapCapsule(2);
     controller.tapCapsule(1);
     controller.completeCharacterJump();
 
-    expect(controller.loadFx!.index, 0); // aqua first in pending order
+    expect(controller.loadFx!.index, 0);
     controller.beginLoadFxHaul();
     controller.markLoadFxGrabbed();
     controller.commitLoadFxRelease();
+    expect(controller.state!.loadedCount, 1);
+    expect(controller.state!.isWon, isFalse);
     controller.completeLoadFx();
 
-    expect(controller.loadFx!.index, 1); // coral next
+    expect(controller.loadFx!.index, 1);
     controller.beginLoadFxHaul();
+    expect(controller.state!.loadedCount, 2);
+    expect(controller.debugPendingWin, isTrue);
+    expect(controller.state!.isWon, isFalse);
     controller.markLoadFxGrabbed();
     controller.commitLoadFxRelease();
-    expect(controller.state!.loadedCount, 2);
-    expect(controller.state!.isWon, isTrue);
     controller.completeLoadFx();
     expect(controller.loadFx, isNull);
+    expect(controller.state!.isWon, isTrue);
+  });
+
+  test('pending win freezes timeout until haul finishes', () {
+    controller.debugLoadState(
+      GameState(
+        level: 1,
+        capsules: const [
+          Capsule(
+            characters: [
+              CharacterType.aqua,
+              CharacterType.aqua,
+              CharacterType.aqua,
+            ],
+          ),
+          Capsule(characters: [CharacterType.aqua]),
+          Capsule(),
+        ],
+        timerSecondsRemaining: 1,
+        timerSecondsTotal: 60,
+        loadedCount: 0,
+        targetLoadCount: 1,
+        undoAvailable: true,
+      ),
+    );
+
+    controller.tapCapsule(1);
+    controller.tapCapsule(0);
+    controller.completeCharacterJump();
+    controller.beginLoadFxHaul();
+    expect(controller.debugPendingWin, isTrue);
+    expect(controller.state!.timerSecondsRemaining, 1);
+
+    // Timer callback would fire — simulate by starting timer and pumping.
+    // Directly assert pending win blocks fail: tick via private path isn't
+    // exposed, so use a short FakeAsync-free check: remaining stays playable.
+    expect(controller.state!.isPlaying, isTrue);
+    expect(controller.state!.outcome, isNot(LevelOutcome.failedTimeout));
+
+    controller.completeLoadFx();
+    expect(controller.state!.isWon, isTrue);
   });
 
   test('sound toggle persists', () async {

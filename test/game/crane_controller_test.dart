@@ -58,12 +58,46 @@ void main() {
     controller.tapCapsule(0);
     controller.tapCapsule(2);
     expect(controller.isJumpAnimating, isTrue);
+    expect(controller.isBoardLocked, isTrue);
 
     controller.tapCapsule(1); // queued
     expect(controller.state!.selectedIndex, isNull);
 
     controller.completeCharacterJump();
     expect(controller.state!.selectedIndex, 1);
+  });
+
+  test('load FX does not lock the board', () {
+    controller.debugLoadState(
+      GameState(
+        level: 1,
+        capsules: const [
+          Capsule(
+            characters: [
+              CharacterType.aqua,
+              CharacterType.aqua,
+              CharacterType.aqua,
+              CharacterType.aqua,
+            ],
+          ),
+          Capsule(characters: [CharacterType.coral]),
+          Capsule(),
+        ],
+        timerSecondsRemaining: 60,
+        timerSecondsTotal: 60,
+        loadedCount: 0,
+        targetLoadCount: 2,
+        undoAvailable: true,
+      ),
+    );
+    controller.tapCapsule(1);
+    controller.tapCapsule(2);
+    controller.completeCharacterJump();
+    // Aqua is already complete → load FX starts; board stays unlocked.
+    expect(controller.loadFx, isNotNull);
+    expect(controller.isBoardLocked, isFalse);
+    controller.tapCapsule(1);
+    expect(controller.state!.selectedIndex, isNull); // empty after move
   });
 
   test('illegal target keeps selection and pulses reject feedback', () {

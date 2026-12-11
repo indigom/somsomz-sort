@@ -7,7 +7,7 @@ class CapsuleLoadFxTiming {
   /// Smile / activated capsule hold before the crane descends.
   static const Duration celebrate = Duration(milliseconds: 1000);
 
-  /// Crane haul reuses [CraneTimeline.total].
+  /// Crane haul reuses [CraneTimeline.total] (~1350ms, ~1.5× prior 900ms).
   static Duration get haul => CraneTimeline.total;
 
   static Duration get total => celebrate + haul;
@@ -15,10 +15,11 @@ class CapsuleLoadFxTiming {
 
 /// Phases of one completed-capsule load presentation.
 enum CapsuleLoadPhase {
-  /// Glow + smile + woohoo; capsule still on the board.
+  /// Glow + smile + woohoo; capsule still on the board until haul begins.
   celebrate,
 
   /// Crane picks up the capsule and drops it into the rocket.
+  /// Board load is committed when this phase starts.
   hauling,
 
   done,
