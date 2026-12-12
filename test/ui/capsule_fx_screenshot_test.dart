@@ -130,29 +130,29 @@ void main() {
 
     await tester.pump();
     await shot('capsule-fx-haul-00-start');
-    await shot('crane-top-drop-00-start');
+    await shot('crane-higher-slow-00-start');
 
-    // Past closeClaw (~0.22).
+    // Past closeClaw.
     await tester.pump(CraneTimeline.total * 0.28);
     expect(grabbed, isTrue);
     await shot('capsule-fx-haul-01-grab');
-    await shot('crane-top-drop-01-grab');
+    await shot('crane-higher-slow-01-grab');
 
-    // Mid travel toward hover above rocket.
+    // Mid travel toward high hover above rocket.
     await tester.pump(CraneTimeline.total * 0.30);
     await shot('capsule-fx-haul-02-carry');
-    await shot('crane-top-drop-02-hover');
+    await shot('crane-higher-slow-02-hover');
 
-    // Into dropCargo (open starts ~0.64).
+    // Into dropCargo.
     await tester.pump(CraneTimeline.total * 0.28);
     expect(released, isTrue);
     await shot('capsule-fx-haul-03-drop');
-    await shot('crane-top-drop-03-fall');
+    await shot('crane-higher-slow-03-fall');
 
     await tester.pump(CraneTimeline.total);
     expect(completed, isTrue);
     await shot('capsule-fx-haul-04-done');
-    await shot('crane-top-drop-04-done');
+    await shot('crane-higher-slow-04-done');
   });
 }
 

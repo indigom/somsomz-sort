@@ -3,7 +3,7 @@ import 'dart:ui' show Offset, Size;
 
 import '../layout/capsule_board_layout.dart';
 
-/// Animation phases for one claw grab-and-drop (~1.76s total).
+/// Animation phases for one claw grab-and-drop (~2.4s total).
 enum CranePhase {
   moveToSource,
   descendGrab,
@@ -21,19 +21,23 @@ enum CranePhase {
 class CraneTimeline {
   const CraneTimeline._();
 
-  /// Full grab → hover → drop → retract (~1.3× the previous 1350ms haul).
-  static const Duration total = Duration(milliseconds: 1755);
+  /// Full grab → high hover → slow drop → retract.
+  /// Longer than the prior 1755ms so the higher fall + gentler easing reads clearly.
+  static const Duration total = Duration(milliseconds: 2400);
 
-  /// Phase weights (must sum to 1.0).
+  /// Claw Y floor so a hanging capsule clears the top HUD / timer band.
+  static const double minHoverY = 152.0;
+
+  /// Phase weights (must sum to 1.0). Extra share on travel + fall.
   static const Map<CranePhase, double> weights = {
-    CranePhase.moveToSource: 0.12,
-    CranePhase.descendGrab: 0.10,
-    CranePhase.closeClaw: 0.06,
-    CranePhase.ascend: 0.10,
-    CranePhase.travelToTarget: 0.13,
-    CranePhase.openClaw: 0.06,
-    CranePhase.dropCargo: 0.28,
-    CranePhase.retract: 0.15,
+    CranePhase.moveToSource: 0.11,
+    CranePhase.descendGrab: 0.09,
+    CranePhase.closeClaw: 0.05,
+    CranePhase.ascend: 0.09,
+    CranePhase.travelToTarget: 0.16,
+    CranePhase.openClaw: 0.05,
+    CranePhase.dropCargo: 0.32,
+    CranePhase.retract: 0.13,
     CranePhase.done: 0.0,
   };
 
@@ -128,22 +132,22 @@ class CranePose {
   final bool showCargo;
 }
 
-/// Hover point in the air above the rocket tip (same X as hatch).
+/// Hover point high above the rocket tip (same X as hatch).
 ///
-/// Accounts for the capsule hanging below the claw so the held cargo sits
-/// above the tip — not covering the rocket body before release.
+/// Higher than the prior ~55%-of-span hover so fall distance increases.
+/// Floored at [CraneTimeline.minHoverY] so hanging cargo clears the HUD.
 Offset craneHoverAboveTarget({
   required Offset targetGrab,
   required double retractedClawY,
 }) {
   final span = (targetGrab.dy - retractedClawY).clamp(1.0, 4000.0);
-  // ~55% of the way from the rail toward the hatch, but always leave room
-  // above mid-body so the free-fall into the body is readable.
-  final hoverY = math.min(
-    retractedClawY + span * 0.55,
-    targetGrab.dy - 72.0,
-  );
-  return Offset(targetGrab.dx, math.max(retractedClawY + 24.0, hoverY));
+  final tipClear = targetGrab.dy - 72.0;
+  // ~30% of the way from the rail toward the hatch (was ~55%) → higher drop.
+  final highDrop = retractedClawY + span * 0.30;
+  var hoverY = math.min(highDrop, tipClear);
+  hoverY = math.max(hoverY, math.min(CraneTimeline.minHoverY, tipClear));
+  hoverY = math.max(retractedClawY + 24.0, hoverY);
+  return Offset(targetGrab.dx, hoverY);
 }
 
 /// Sample crane motion for one haul from [sourceGrab] to a drop above [targetGrab].
@@ -162,8 +166,9 @@ CranePose sampleCranePose({
 }) {
   final resolved = CraneTimeline.phaseAt(t);
   final phase = resolved.phase;
-  final local = _smooth(resolved.local);
   final rawLocal = resolved.local.clamp(0.0, 1.0);
+  // Crane carriage/claw travel: ease-in-out. Fall uses a softer ease-in.
+  final moveLocal = _easeInOut(rawLocal);
 
   final grabHide = t >= CraneTimeline.grabHideProgress;
   final released = t >= CraneTimeline.releaseCommitProgress;
@@ -184,7 +189,7 @@ CranePose sampleCranePose({
   switch (phase) {
     case CranePhase.moveToSource:
       trolley = Offset(
-        _lerp(home.dx, sourceGrab.dx, local),
+        _lerp(home.dx, sourceGrab.dx, moveLocal),
         railY,
       );
       claw = Offset(trolley.dx, retractedClawY);
@@ -194,7 +199,10 @@ CranePose sampleCranePose({
       showCargo = false;
     case CranePhase.descendGrab:
       trolley = Offset(sourceGrab.dx, railY);
-      claw = Offset(sourceGrab.dx, _lerp(retractedClawY, sourceGrab.dy, local));
+      claw = Offset(
+        sourceGrab.dx,
+        _lerp(retractedClawY, sourceGrab.dy, moveLocal),
+      );
       clawOpen = 1;
       carrying = false;
       cargo = claw;
@@ -202,43 +210,46 @@ CranePose sampleCranePose({
     case CranePhase.closeClaw:
       trolley = Offset(sourceGrab.dx, railY);
       claw = sourceGrab;
-      clawOpen = 1 - local;
-      carrying = local > 0.55;
+      clawOpen = 1 - moveLocal;
+      carrying = moveLocal > 0.55;
       cargo = claw;
       showCargo = carrying;
     case CranePhase.ascend:
       trolley = Offset(sourceGrab.dx, railY);
-      claw = Offset(sourceGrab.dx, _lerp(sourceGrab.dy, retractedClawY, local));
+      claw = Offset(
+        sourceGrab.dx,
+        _lerp(sourceGrab.dy, retractedClawY, moveLocal),
+      );
       clawOpen = 0;
       carrying = true;
       cargo = claw;
       showCargo = true;
     case CranePhase.travelToTarget:
       trolley = Offset(
-        _lerp(sourceGrab.dx, hover.dx, local),
+        _lerp(sourceGrab.dx, hover.dx, moveLocal),
         railY,
       );
       // Descend toward hover height while crossing to the rocket column.
-      claw = Offset(trolley.dx, _lerp(retractedClawY, hover.dy, local));
+      claw = Offset(trolley.dx, _lerp(retractedClawY, hover.dy, moveLocal));
       clawOpen = 0;
       carrying = true;
       cargo = claw;
       showCargo = true;
     case CranePhase.openClaw:
-      // Hover above the rocket; tongs open and release the capsule.
+      // High hover above the rocket; tongs open and release the capsule.
       trolley = Offset(hover.dx, railY);
       claw = hover;
-      clawOpen = local;
-      carrying = local < 0.35;
+      clawOpen = moveLocal;
+      carrying = moveLocal < 0.35;
       cargo = hover;
       showCargo = true;
     case CranePhase.dropCargo:
-      // Claw stays open above the rocket; capsule falls with ease-in gravity.
+      // Claw stays open high above; capsule falls with mild ease-in gravity.
       trolley = Offset(hover.dx, railY);
       claw = hover;
       clawOpen = 1;
       carrying = false;
-      final fallT = _easeIn(rawLocal);
+      final fallT = _easeInSoft(rawLocal);
       cargo = Offset(hover.dx, _lerp(hover.dy, targetGrab.dy, fallT));
       // Shrink/fade keyed to fall progress so cargo stays visible into mid-body.
       cargoScale = (1.0 - 0.85 * fallT).clamp(0.1, 1.0);
@@ -246,12 +257,12 @@ CranePose sampleCranePose({
       showCargo = cargoOpacity > 0.02;
     case CranePhase.retract:
       trolley = Offset(
-        _lerp(hover.dx, home.dx, local),
+        _lerp(hover.dx, home.dx, moveLocal),
         railY,
       );
       claw = Offset(
         trolley.dx,
-        _lerp(hover.dy, retractedClawY, math.min(1, local * 1.4)),
+        _lerp(hover.dy, retractedClawY, math.min(1, moveLocal * 1.4)),
       );
       clawOpen = 1;
       carrying = false;
@@ -366,13 +377,14 @@ List<CapsuleAnchor> computeCapsuleAnchors({
 
 double _lerp(double a, double b, double t) => a + (b - a) * t;
 
-double _smooth(double t) {
+/// Smoothstep ease-in-out for crane trolley / claw travel.
+double _easeInOut(double t) {
   final x = t.clamp(0.0, 1.0);
   return x * x * (3 - 2 * x);
 }
 
-/// Ease-in (accelerate) for free-fall feel.
-double _easeIn(double t) {
+/// Mild ease-in for free-fall (gentler than t²).
+double _easeInSoft(double t) {
   final x = t.clamp(0.0, 1.0);
-  return x * x;
+  return math.pow(x, 1.35).toDouble();
 }
