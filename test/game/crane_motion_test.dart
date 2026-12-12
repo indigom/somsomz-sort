@@ -24,16 +24,13 @@ void main() {
       expect(CraneTimeline.phaseAt(1).phase, CranePhase.done);
     });
 
-    test('release happens after grab; haul is ~1.3× prior 1350ms', () {
+    test('release happens after grab; haul is 2400ms for higher/slower drop', () {
       expect(
         CraneTimeline.releaseCommitProgress,
         greaterThan(CraneTimeline.grabHideProgress),
       );
-      expect(CraneTimeline.total.inMilliseconds, 1755);
-      expect(
-        CraneTimeline.total.inMilliseconds / 1350,
-        closeTo(1.3, 0.01),
-      );
+      expect(CraneTimeline.total.inMilliseconds, 2400);
+      expect(CraneTimeline.minHoverY, greaterThan(100));
     });
   });
 
@@ -119,11 +116,19 @@ void main() {
       expect(atHover.carrying, isTrue);
     });
 
-    test('hover sits above hatch with air gap, not parked at the rail', () {
+    test('hover sits high above hatch with air gap; clears HUD floor', () {
       expect(hover.dy, lessThan(target.dy - 60));
-      expect(hover.dy, greaterThan(retracted + 40));
       // Capsule hangs below claw — leave enough gap that cargo clears the tip.
       expect(target.dy - hover.dy, greaterThanOrEqualTo(72));
+      // Tall hatch: drop starts higher than the old ~55%-of-span hover.
+      final tallHatch = const Offset(300, 700);
+      final tallHover = craneHoverAboveTarget(
+        targetGrab: tallHatch,
+        retractedClawY: retracted,
+      );
+      final oldStyleY = retracted + (700 - retracted) * 0.55;
+      expect(tallHover.dy, lessThan(oldStyleY - 40));
+      expect(tallHover.dy, greaterThanOrEqualTo(CraneTimeline.minHoverY - 0.01));
     });
 
     test('drop falls toward hatch with shrink+fade; claw stays high', () {
