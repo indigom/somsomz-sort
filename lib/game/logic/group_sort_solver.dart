@@ -101,9 +101,10 @@ class GroupSortSolver {
     final buf = StringBuffer();
     for (final c in capsules) {
       if (c.loaded) {
-        buf.write('L;');
+        buf.write('L${c.capacity};');
         continue;
       }
+      buf.write('c${c.capacity}:');
       for (final ch in c.characters) {
         buf.write(ch.index);
       }

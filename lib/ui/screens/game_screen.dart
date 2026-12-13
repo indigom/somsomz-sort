@@ -7,7 +7,6 @@ import '../../game/fx/capsule_load_fx.dart';
 import '../../game/layout/capsule_board_layout.dart';
 import '../../game/layout/playfield_layout.dart';
 import '../../game/level_config.dart';
-import '../../game/models/capsule.dart';
 import '../../game/models/game_state.dart';
 import '../assets/capsule_art.dart';
 import '../assets/crane_art.dart';
@@ -251,10 +250,14 @@ class _PlayfieldState extends State<_Playfield> {
         final boardSize = Size(split.boardWidth, fieldSize.height);
 
         final count = state.capsules.length;
+        final capacity = state.capsules.isNotEmpty
+            ? state.capsules.first.capacity
+            : capsuleCapacityForLevel(state.level);
         final metrics = computeCapsuleBoardLayout(
           capsuleCount: count,
           maxWidth: boardSize.width,
           maxHeight: boardSize.height,
+          capacity: capacity,
         );
         final rowSplit = metrics.split;
         final fillCounts = [
@@ -265,6 +268,7 @@ class _PlayfieldState extends State<_Playfield> {
           metrics: metrics,
           boardSize: boardSize,
           fillCounts: fillCounts,
+          capacity: capacity,
         );
 
         final jump = controller.characterJump;
@@ -376,10 +380,11 @@ class _PlayfieldState extends State<_Playfield> {
                               anchors[jump.to],
                               fillCounts[jump.to],
                               metrics,
+                              capacity,
                             ),
                             size: metrics.characterSize,
                             slotSpacing:
-                                metrics.capsuleHeight / Capsule.capacity,
+                                metrics.capsuleHeight / capacity,
                             onCompleted: controller.completeCharacterJump,
                           ),
                         ),
@@ -435,12 +440,14 @@ class _PlayfieldState extends State<_Playfield> {
     CapsuleAnchor anchor,
     int fillAfterMove,
     CapsuleBoardMetrics metrics,
+    int capacity,
   ) {
-    final fill = fillAfterMove.clamp(1, 4);
+    final slots = capacity.clamp(1, 12);
+    final fill = fillAfterMove.clamp(1, slots);
     final padTop = (metrics.capsuleHeight * 0.05).clamp(4.0, 10.0);
     final padBottom = (metrics.capsuleHeight * 0.04).clamp(4.0, 8.0);
-    final slotH = (metrics.capsuleHeight - padTop - padBottom) / 4;
-    final occupiedFromTop = 4 - fill;
+    final slotH = (metrics.capsuleHeight - padTop - padBottom) / slots;
+    final occupiedFromTop = slots - fill;
     final grabY =
         anchor.origin.dy + padTop + occupiedFromTop * slotH + slotH * 0.5;
     return Offset(anchor.center.dx, grabY);

@@ -141,7 +141,7 @@ GameState _syntheticBoard({required int capsuleCount, required int level}) {
   final targetTypes = (capsuleCount - 2).clamp(1, types.length);
   for (var t = 0; t < targetTypes; t++) {
     capsules.add(
-      Capsule(characters: List.filled(Capsule.capacity, types[t])),
+      Capsule(characters: List.filled(4, types[t])),
     );
   }
   while (capsules.length < capsuleCount) {

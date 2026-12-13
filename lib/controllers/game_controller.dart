@@ -85,7 +85,19 @@ class GameController extends ChangeNotifier {
   bool _pendingWin = false;
 
   GameState? get state => _state;
-  int get maxUnlockedLevel => _maxUnlocked;
+
+  /// Release builds stay progress-gated. Debug builds, or release with
+  /// `--dart-define=UNLOCK_ALL_LEVELS=true`, expose every level in select.
+  static const bool unlockAllLevels = bool.fromEnvironment(
+    'UNLOCK_ALL_LEVELS',
+    defaultValue: false,
+  );
+
+  int get maxUnlockedLevel {
+    if (kDebugMode || unlockAllLevels) return LevelConfig.totalLevels;
+    return _maxUnlocked;
+  }
+
   bool get isReady => _loaded;
   LevelGenerator get generator => _generator;
   GameEngine get engine => _engine;

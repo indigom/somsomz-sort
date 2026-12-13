@@ -1,8 +1,10 @@
+import '../level_config.dart';
 import 'character_type.dart';
 
 /// A tube that holds up to [capacity] characters (bottom → top).
 class Capsule {
-  static const int capacity = 4;
+  /// Default for tests / placeholders when no level is in scope.
+  static const int defaultCapacity = 4;
 
   /// Characters from bottom (index 0) to top (last).
   final List<CharacterType> characters;
@@ -10,10 +12,27 @@ class Capsule {
   /// True once this capsule was completed and loaded onto the rocket.
   final bool loaded;
 
+  /// Max characters this tube can hold (level-dependent).
+  final int capacity;
+
   const Capsule({
     this.characters = const [],
     this.loaded = false,
+    this.capacity = defaultCapacity,
   });
+
+  /// Empty helper tube for [level]'s capacity band.
+  factory Capsule.emptyForLevel(int level) =>
+      Capsule(capacity: capsuleCapacityForLevel(level));
+
+  /// Solved full tube of [type] for [level]'s capacity band.
+  factory Capsule.filledForLevel(int level, CharacterType type) {
+    final cap = capsuleCapacityForLevel(level);
+    return Capsule(
+      capacity: cap,
+      characters: List.filled(cap, type),
+    );
+  }
 
   bool get isEmpty => characters.isEmpty;
   bool get isFull => characters.length >= capacity;
@@ -52,13 +71,25 @@ class Capsule {
       characters.length == capacity &&
       characters.every((c) => c == characters.first);
 
+  /// Top run of [capacity] − 1 identical chars (nearly sealed).
+  bool get hasNearlyCompleteTop {
+    if (isComplete || characters.length < capacity - 1 || capacity < 2) {
+      return false;
+    }
+    final need = capacity - 1;
+    if (topRunLength < need) return false;
+    return true;
+  }
+
   Capsule copyWith({
     List<CharacterType>? characters,
     bool? loaded,
+    int? capacity,
   }) {
     return Capsule(
       characters: characters ?? List<CharacterType>.from(this.characters),
       loaded: loaded ?? this.loaded,
+      capacity: capacity ?? this.capacity,
     );
   }
 
@@ -95,10 +126,12 @@ class Capsule {
       identical(this, other) ||
       other is Capsule &&
           loaded == other.loaded &&
+          capacity == other.capacity &&
           _listEquals(characters, other.characters);
 
   @override
-  int get hashCode => Object.hash(loaded, Object.hashAll(characters));
+  int get hashCode =>
+      Object.hash(loaded, capacity, Object.hashAll(characters));
 
   static bool _listEquals(List<CharacterType> a, List<CharacterType> b) {
     if (a.length != b.length) return false;
@@ -110,5 +143,5 @@ class Capsule {
 
   @override
   String toString() =>
-      'Capsule(loaded=$loaded, chars=${characters.map((c) => c.name).join(',')})';
+      'Capsule(cap=$capacity, loaded=$loaded, chars=${characters.map((c) => c.name).join(',')})';
 }

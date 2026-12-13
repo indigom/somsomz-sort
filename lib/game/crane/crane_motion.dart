@@ -323,10 +323,12 @@ List<CapsuleAnchor> computeCapsuleAnchors({
   required CapsuleBoardMetrics metrics,
   required Size boardSize,
   List<int>? fillCounts,
+  int capacity = 4,
 }) {
   final split = metrics.split;
   final anchors = <CapsuleAnchor>[];
   if (split.rowCount == 0 || capsuleCount <= 0) return anchors;
+  final slots = capacity.clamp(1, 12);
 
   final totalH = metrics.capsuleHeight * split.rowCount +
       metrics.gap * (split.rowCount - 1);
@@ -348,14 +350,13 @@ List<CapsuleAnchor> computeCapsuleAnchors({
     final center = origin + Offset(size.width / 2, size.height / 2);
 
     final fill = (fillCounts != null && index < fillCounts.length)
-        ? fillCounts[index].clamp(0, 4)
+        ? fillCounts[index].clamp(0, slots)
         : 1;
     final padTop = (metrics.capsuleHeight * 0.05).clamp(4.0, 10.0);
     final padBottom = (metrics.capsuleHeight * 0.04).clamp(4.0, 8.0);
-    final slotH =
-        (metrics.capsuleHeight - padTop - padBottom) / 4; // Capsule.capacity
+    final slotH = (metrics.capsuleHeight - padTop - padBottom) / slots;
     // Top character sits in the highest occupied slot (from bottom).
-    final occupiedFromTop = 4 - fill;
+    final occupiedFromTop = slots - fill;
     final grabY = fill <= 0
         ? top + padTop + slotH * 0.5
         : top + padTop + occupiedFromTop * slotH + slotH * 0.5;

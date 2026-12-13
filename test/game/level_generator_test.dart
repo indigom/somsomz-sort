@@ -52,11 +52,25 @@ void main() {
       expect(generator.capsuleCountForLevel(80), 11); // 8+3
     });
 
-    test('each type has exactly 4 characters', () {
-      for (final level in [1, 25, 50, 100]) {
+    test('capacity bands: 4 / 5 / 6 / 7 by level', () {
+      expect(capsuleCapacityForLevel(1), 4);
+      expect(capsuleCapacityForLevel(24), 4);
+      expect(capsuleCapacityForLevel(25), 5);
+      expect(capsuleCapacityForLevel(49), 5);
+      expect(capsuleCapacityForLevel(50), 6);
+      expect(capsuleCapacityForLevel(74), 6);
+      expect(capsuleCapacityForLevel(75), 7);
+      expect(capsuleCapacityForLevel(100), 7);
+      expect(generator.capacityForLevel(30), 5);
+    });
+
+    test('each type has exactly capacity characters for the level', () {
+      for (final level in [1, 25, 50, 75, 100]) {
+        final cap = capsuleCapacityForLevel(level);
         final state = generator.generate(level);
         final counts = <CharacterType, int>{};
         for (final c in state.capsules) {
+          expect(c.capacity, cap, reason: 'level $level tube capacity');
           for (final ch in c.characters) {
             counts[ch] = (counts[ch] ?? 0) + 1;
           }
@@ -64,7 +78,7 @@ void main() {
         for (final entry in counts.entries) {
           expect(
             entry.value,
-            Capsule.capacity,
+            cap,
             reason: 'level $level ${entry.key.name}',
           );
         }
@@ -97,14 +111,11 @@ void main() {
           isTrue,
           reason: 'level $level should have a legal forward move',
         );
+        final cap = capsuleCapacityForLevel(level);
         final minMoves = solver.minMoves(
           state.capsules,
           targetLoadCount: state.targetLoadCount,
-          maxStates: level <= 40
-              ? 120000
-              : level <= 75
-                  ? 250000
-                  : 400000,
+          maxStates: g.solverMaxStatesForTest(level),
         );
         expect(
           minMoves,
@@ -114,7 +125,7 @@ void main() {
         expect(minMoves!, greaterThan(0));
         for (final move in engine.legalMoves(state.capsules)) {
           expect(move.count, greaterThanOrEqualTo(1));
-          expect(move.count, lessThanOrEqualTo(Capsule.capacity));
+          expect(move.count, lessThanOrEqualTo(cap));
           // Whole-run: pour count equals source top run.
           expect(
             move.count,
@@ -122,7 +133,7 @@ void main() {
           );
         }
       }
-    }, timeout: const Timeout(Duration(minutes: 8)));
+    }, timeout: const Timeout(Duration(minutes: 12)));
 
     test('generate(level) is deterministic for a fixed seed', () {
       final a = LevelGenerator(seed: 99).generate(37);

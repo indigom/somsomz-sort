@@ -8,6 +8,8 @@ import '../models/move.dart';
 import 'game_engine.dart';
 import 'group_sort_solver.dart';
 
+export '../level_config.dart' show capsuleCapacityForLevel;
+
 /// Builds solvable levels by reverse-shuffling from a solved state.
 ///
 /// Reverse steps are exact undos of legal **whole-run** forward pours (no
@@ -56,7 +58,11 @@ class LevelGenerator {
   int capsuleCountForLevel(int level) =>
       typeCountForLevel(level) + emptyCapsuleCountForLevel(level);
 
+  /// Tube capacity for [level] — delegates to [capsuleCapacityForLevel].
+  int capacityForLevel(int level) => capsuleCapacityForLevel(level);
+
   /// Timer scales with types and scramble depth; stays fair through L100.
+  /// (Unchanged by capacity scaling — measure impact separately.)
   int timerSecondsForLevel(int level) {
     final L = level.clamp(1, totalLevels);
     final types = typeCountForLevel(L);
@@ -103,15 +109,16 @@ class LevelGenerator {
     List<Capsule>? best;
     int? bestMinMoves;
 
+    List<Capsule> solvedStart() => [
+          for (final t in types) Capsule.filledForLevel(clamped, t),
+          for (var i = 0; i < empties; i++) Capsule.emptyForLevel(clamped),
+        ];
+
     // Deterministic retries until: no completed start, legal forward move,
     // and BFS-solvable under whole-run rules.
     for (var attempt = 0; attempt < 48; attempt++) {
       final rng = rngForLevel(clamped, attempt: attempt);
-      final start = <Capsule>[
-        for (final t in types)
-          Capsule(characters: List.filled(Capsule.capacity, t)),
-        for (var i = 0; i < empties; i++) const Capsule(),
-      ];
+      final start = solvedStart();
 
       final capsules = _scramble(
         start,
@@ -146,11 +153,7 @@ class LevelGenerator {
     // Last resort: deeper reverse-only scramble, still solver-gated.
     for (var attempt = 0; attempt < 32; attempt++) {
       final rng = rngForLevel(clamped, attempt: 100 + attempt);
-      final start = <Capsule>[
-        for (final t in types)
-          Capsule(characters: List.filled(Capsule.capacity, t)),
-        for (var i = 0; i < empties; i++) const Capsule(),
-      ];
+      final start = solvedStart();
       final capsules = _scramble(start, baseMoves + 40 + attempt * 6, rng);
       if (_hasCompletedCapsule(capsules)) continue;
       if (!_engine.hasLegalMoves(capsules)) continue;
@@ -178,11 +181,7 @@ class LevelGenerator {
     // Last-ditch: keep reverse-scrambling until the hard constraints hold.
     for (var attempt = 0; attempt < 64; attempt++) {
       final rng = rngForLevel(clamped, attempt: 500 + attempt);
-      final start = <Capsule>[
-        for (final t in types)
-          Capsule(characters: List.filled(Capsule.capacity, t)),
-        for (var i = 0; i < empties; i++) const Capsule(),
-      ];
+      final start = solvedStart();
       final capsules = _scramble(start, baseMoves + 60 + attempt * 8, rng);
       if (_hasCompletedCapsule(capsules)) continue;
       if (!_engine.hasLegalMoves(capsules)) continue;
@@ -198,7 +197,12 @@ class LevelGenerator {
     }
 
     final fallback = best ??
-        _emergencyBoard(types, empties, rngForLevel(clamped, attempt: 999));
+        _emergencyBoard(
+          clamped,
+          types,
+          empties,
+          rngForLevel(clamped, attempt: 999),
+        );
     assert(
       !_hasCompletedCapsule(fallback),
       'level $clamped emergency board still has a completed capsule',
@@ -217,10 +221,25 @@ class LevelGenerator {
 
   int _maxStatesForLevel(int level) {
     final types = typeCountForLevel(level);
-    if (types <= 4) return 80000;
-    if (types <= 6) return 180000;
-    return 320000;
+    final cap = capacityForLevel(level);
+    var base = types <= 4
+        ? 80000
+        : types <= 6
+            ? 180000
+            : 320000;
+    // Higher capacity grows the branching factor — widen the BFS gate.
+    if (cap >= 7) {
+      base = (base * 2.8).round();
+    } else if (cap >= 6) {
+      base = (base * 2.0).round();
+    } else if (cap >= 5) {
+      base = (base * 1.5).round();
+    }
+    return base;
   }
+
+  /// Test helper: expose the generation BFS gate for solvability checks.
+  int solverMaxStatesForTest(int level) => _maxStatesForLevel(level);
 
   List<Capsule> _scramble(List<Capsule> start, int moveCount, Random rng) {
     var capsules = start.map((c) => c.copyWith()).toList();
@@ -255,7 +274,7 @@ class LevelGenerator {
     // Hard: never leave a completed capsule — only via valid reverse undos.
     capsules = _breakCompletedCapsules(capsules, rng);
 
-    // Soft: break "3 identical on top" when a valid reverse exists.
+    // Soft: break nearly-complete tops (capacity−1) when a reverse exists.
     capsules = _preferBreakNearlySortedTops(capsules, rng);
 
     capsules = _breakCompletedCapsules(capsules, rng);
@@ -296,11 +315,11 @@ class LevelGenerator {
     return capsules;
   }
 
-  /// Soft: peel stacks that already show 3 identical on top (nearly sorted).
+  /// Soft: peel stacks that already show capacity−1 identical on top.
   List<Capsule> _preferBreakNearlySortedTops(List<Capsule> start, Random rng) {
     var capsules = start;
     var guard = 0;
-    while (_hasThreeIdenticalOnTop(capsules) && guard < 400) {
+    while (_hasNearlyCompleteTops(capsules) && guard < 400) {
       guard++;
       final breakers = _reverseMovesFromNearlySortedTop(capsules);
       if (breakers.isEmpty) break;
@@ -322,14 +341,14 @@ class LevelGenerator {
 
   /// Minimal guaranteed-scrambled board if retries fail (still reverse-only).
   List<Capsule> _emergencyBoard(
+    int level,
     List<CharacterType> types,
     int empties,
     Random rng,
   ) {
     final start = <Capsule>[
-      for (final t in types)
-        Capsule(characters: List.filled(Capsule.capacity, t)),
-      for (var i = 0; i < empties; i++) const Capsule(),
+      for (final t in types) Capsule.filledForLevel(level, t),
+      for (var i = 0; i < empties; i++) Capsule.emptyForLevel(level),
     ];
     // Peel one off every solved tube onto helpers, then reverse-scramble.
     var capsules = start.map((c) => c.copyWith()).toList();
@@ -369,15 +388,8 @@ class LevelGenerator {
   int _completedCount(List<Capsule> capsules) =>
       capsules.where((c) => c.isComplete).length;
 
-  bool _hasThreeIdenticalOnTop(List<Capsule> capsules) =>
-      capsules.any(_threeIdenticalOnTop);
-
-  bool _threeIdenticalOnTop(Capsule c) {
-    if (c.isComplete || c.characters.length < 3) return false;
-    final n = c.characters.length;
-    final a = c.characters[n - 1];
-    return a == c.characters[n - 2] && a == c.characters[n - 3];
-  }
+  bool _hasNearlyCompleteTops(List<Capsule> capsules) =>
+      capsules.any((c) => c.hasNearlyCompleteTop);
 
   /// Reverse undos that peel off a completed capsule (`to` = complete).
   List<Move> _reverseMovesFromCompleted(List<Capsule> capsules) {
@@ -396,12 +408,12 @@ class LevelGenerator {
     return ontoEmpty.isNotEmpty ? ontoEmpty : ontoOther;
   }
 
-  /// Reverse undos that peel a nearly-sorted top run of 3.
+  /// Reverse undos that peel a nearly-complete top run (capacity − 1).
   List<Move> _reverseMovesFromNearlySortedTop(List<Capsule> capsules) {
     final ontoEmpty = <Move>[];
     final ontoOther = <Move>[];
     for (var to = 0; to < capsules.length; to++) {
-      if (!_threeIdenticalOnTop(capsules[to])) continue;
+      if (!capsules[to].hasNearlyCompleteTop) continue;
       for (final move in _reverseMovesFromTarget(capsules, to)) {
         if (capsules[move.from].isEmpty) {
           ontoEmpty.add(move);
@@ -462,7 +474,7 @@ class LevelGenerator {
   bool _isFullySorted(List<Capsule> capsules) {
     for (final c in capsules) {
       if (c.isEmpty) continue;
-      if (c.characters.length != Capsule.capacity) return false;
+      if (c.characters.length != c.capacity) return false;
       if (!c.characters.every((x) => x == c.characters.first)) return false;
     }
     return true;

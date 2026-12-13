@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../game/models/capsule.dart';
 import '../assets/capsule_art.dart';
 import '../theme.dart';
+import 'capsule_tube_art.dart';
 import 'character_widget.dart';
 
 class CapsuleWidget extends StatelessWidget {
@@ -136,16 +137,18 @@ class CapsuleWidget extends StatelessWidget {
           children: [
             if (asset != null)
               Positioned.fill(
-                child: Image.asset(
-                  asset,
-                  fit: BoxFit.fill,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
+                child: LayoutBuilder(
+                  builder: (context, artConstraints) => CapsuleTubeArt(
+                    asset: asset,
+                    width: artConstraints.maxWidth,
+                    height: artConstraints.maxHeight,
+                  ),
                 ),
               ),
             LayoutBuilder(
               builder: (context, slotConstraints) {
-                final slotH = slotConstraints.maxHeight / Capsule.capacity;
+                final slots = capsule.capacity.clamp(1, 12);
+                final slotH = slotConstraints.maxHeight / slots;
                 final fittedChar = math.min(charSize, slotH * 0.92);
                 // Overlap same-type neighbors so they look glued together.
                 final stickyOverlap = fittedChar * 0.28;
