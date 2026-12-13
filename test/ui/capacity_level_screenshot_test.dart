@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_sort/controllers/game_controller.dart';
-import 'package:magic_sort/game/level_config.dart';
+import 'package:magic_sort/game/logic/level_generator.dart';
 import 'package:magic_sort/game/progress/progress_store.dart';
 import 'package:magic_sort/ui/audio/sfx.dart';
 import 'package:magic_sort/ui/screens/game_screen.dart';
@@ -39,7 +39,11 @@ void main() {
     fail('No writable screenshot output directory');
   });
 
-  Future<void> shootLevel(WidgetTester tester, int level) async {
+  Future<void> shootLevel(
+    WidgetTester tester,
+    int level, {
+    String? alias,
+  }) async {
     final key = GlobalKey();
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() async {
@@ -51,7 +55,10 @@ void main() {
       sfx: Sfx.silent(),
     );
     await controller.init();
-    controller.startLevel(level);
+    // Pre-generate outside the widget tree so screenshot tests don't pay
+    // constructive BFS cost during pump.
+    final state = LevelGenerator(seed: 42).generate(level);
+    controller.debugLoadState(state);
 
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
@@ -79,8 +86,11 @@ void main() {
     await tester.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 1.5);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File('${outDir.path}/capacity-level-$level.png')
-          .writeAsBytes(bytes!.buffer.asUint8List());
+      final png = bytes!.buffer.asUint8List();
+      await File('${outDir.path}/capacity-level-$level.png').writeAsBytes(png);
+      if (alias != null) {
+        await File('${outDir.path}/$alias.png').writeAsBytes(png);
+      }
       image.dispose();
     });
 
@@ -93,5 +103,11 @@ void main() {
     for (final level in [1, 25, 50, 75]) {
       await shootLevel(tester, level);
     }
-  });
+  }, timeout: const Timeout(Duration(minutes: 5)));
+
+  testWidgets('mix start frames L1 L10 L25 L50 L75 L100', (tester) async {
+    for (final level in [1, 10, 25, 50, 75, 100]) {
+      await shootLevel(tester, level, alias: 'mix-start-L$level');
+    }
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }

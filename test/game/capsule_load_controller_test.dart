@@ -65,14 +65,18 @@ void main() {
     controller.beginLoadFxHaul();
     expect(controller.loadFx!.phase, CapsuleLoadPhase.hauling);
     expect(controller.isCraneHauling, isTrue);
-    // Load commits when haul begins.
+    // Capsule stays on the board until the claw grabs (no flicker gap).
+    expect(controller.state!.capsules[0].loaded, isFalse);
+    expect(controller.state!.capsules[0].isComplete, isTrue);
+    expect(controller.state!.loadedCount, 0);
+
+    controller.markLoadFxGrabbed();
     expect(controller.state!.capsules[0].loaded, isTrue);
     expect(controller.state!.loadedCount, 1);
     expect(controller.debugPendingWin, isTrue);
     expect(controller.state!.isWon, isFalse);
     expect(controller.state!.isPlaying, isTrue);
 
-    controller.markLoadFxGrabbed();
     controller.commitLoadFxRelease();
     expect(controller.state!.loadedCount, 1);
 
@@ -121,7 +125,8 @@ void main() {
     expect(controller.isBoardLocked, isFalse);
 
     controller.beginLoadFxHaul();
-    expect(controller.state!.capsules[0].loaded, isTrue);
+    expect(controller.state!.capsules[0].loaded, isFalse);
+    expect(controller.state!.capsules[0].isComplete, isTrue);
     expect(controller.isCraneHauling, isTrue);
 
     // Can still select / pour while crane hauls.
@@ -183,10 +188,11 @@ void main() {
 
     expect(controller.loadFx!.index, 1);
     controller.beginLoadFxHaul();
+    expect(controller.state!.loadedCount, 1);
+    controller.markLoadFxGrabbed();
     expect(controller.state!.loadedCount, 2);
     expect(controller.debugPendingWin, isTrue);
     expect(controller.state!.isWon, isFalse);
-    controller.markLoadFxGrabbed();
     controller.commitLoadFxRelease();
     controller.completeLoadFx();
     expect(controller.loadFx, isNull);
@@ -220,6 +226,8 @@ void main() {
     controller.tapCapsule(0);
     controller.completeCharacterJump();
     controller.beginLoadFxHaul();
+    expect(controller.debugPendingWin, isFalse);
+    controller.markLoadFxGrabbed();
     expect(controller.debugPendingWin, isTrue);
     expect(controller.state!.timerSecondsRemaining, 1);
 

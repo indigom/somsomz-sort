@@ -1,16 +1,28 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:magic_sort/game/level_config.dart';
 import 'package:magic_sort/game/logic/group_sort_solver.dart';
 import 'package:magic_sort/game/logic/level_generator.dart';
 
-/// Rewrites capacity-scaling-report.md with tighter timer + empties measurements.
+/// Rewrites capacity-scaling-report.md (capacity + timer + mix scramble).
 void main() {
   test('write capacity-scaling-report.md', () async {
     final g = LevelGenerator(seed: 42);
     const solver = GroupSortSolver();
     const levels = [1, 10, 25, 30, 50, 60, 75, 100];
+    const mixLevels = [1, 10, 25, 50, 75, 100];
+
+    // Before (PR #12 reverse-scramble, seed 42) — measured on
+    // cursor/tighter-timer-empties-062a.
+    const beforeRows = <(int, int, double, int, int, int)>[
+      // level, maxRun, avgTypes, adjSamePct, minMoves, genMs
+      (1, 3, 1.50, 75, 3, 256),
+      (10, 3, 1.50, 75, 3, 215),
+      (25, 4, 1.60, 80, 4, 280),
+      (50, 5, 1.71, 83, 6, 434),
+      (75, 6, 1.56, 88, 7, 610),
+      (100, 6, 1.60, 87, 8, 687),
+    ];
 
     final buf = StringBuffer()
       ..writeln('---')
@@ -75,8 +87,11 @@ void main() {
       );
 
     final genSw = Stopwatch()..start();
+    final afterMix = <int, ({BoardMixMetrics mix, int moves, int genMs, int timer})>{};
     for (final level in levels) {
+      final sw = Stopwatch()..start();
       final state = g.generate(level);
+      sw.stop();
       final minMoves = solver.minMoves(
         state.capsules,
         targetLoadCount: state.targetLoadCount,
@@ -91,6 +106,14 @@ void main() {
         '${capsuleCapacityForLevel(level)} | $empties | $moves | $timer | '
         '${(timer / moves).toStringAsFixed(2)} |',
       );
+      if (mixLevels.contains(level)) {
+        afterMix[level] = (
+          mix: evaluateBoardMix(state.capsules),
+          moves: moves,
+          genMs: sw.elapsedMilliseconds,
+          timer: timer,
+        );
+      }
     }
     genSw.stop();
 
@@ -99,6 +122,59 @@ void main() {
       ..writeln(
         'Sample generate+solve wall time for 8 levels: '
         '${genSw.elapsedMilliseconds}ms.',
+      )
+      ..writeln()
+      ..writeln('## Start-board scramble mix (stacked on PR #12)')
+      ..writeln()
+      ..writeln(
+        'Gates (`BoardMixMetrics.isWellMixed`): max contiguous same-type run '
+        '≤2 (≤3 when capacity ≥ 6); avg distinct types / filled tube ≥ 1.50 '
+        '(≥1.40 when capacity ≥ 6); adjacent same-type pair ratio ≤ 0.55 '
+        '(≤0.65 when capacity ≥ 6). Generator prefers constructive stripe / '
+        'pair-stripe deals proven by BFS; reverse-scramble is fallback only.',
+      )
+      ..writeln()
+      ..writeln('### Before vs after (seed 42)')
+      ..writeln()
+      ..writeln(
+        '| Level | Before maxRun | After maxRun | Before avgTypes | After avgTypes | '
+        'Before adjSame | After adjSame | Before minMoves | After minMoves | '
+        'Before gen (ms) | After gen (ms) | Timer (s) | Sec / after-min-move |',
+      )
+      ..writeln(
+        '|------:|-------------:|------------:|----------------:|---------------:|'
+        '---------------:|-------------:|----------------:|---------------:|'
+        '---------------:|-------------:|----------:|---------------------:|',
+      );
+
+    for (final row in beforeRows) {
+      final level = row.$1;
+      final after = afterMix[level]!;
+      final adjAfter = (after.mix.adjacentSameRatio * 100).round();
+      buf.writeln(
+        '| $level | ${row.$2} | ${after.mix.maxRunLength} | '
+        '${row.$3.toStringAsFixed(2)} | ${after.mix.avgDistinctTypes.toStringAsFixed(2)} | '
+        '${row.$4}% | $adjAfter% | ${row.$5} | ${after.moves} | '
+        '${row.$6} | ${after.genMs} | ${after.timer} | '
+        '${(after.timer / after.moves).toStringAsFixed(2)} |',
+      );
+      expect(after.mix.isWellMixed(capacity: capsuleCapacityForLevel(level)), isTrue);
+    }
+
+    buf
+      ..writeln()
+      ..writeln(
+        'Min-moves rose sharply (e.g. L1 3→10, L50 6→31) while the existing '
+        'timer curve still leaves ≥1.3s per optimal move on samples — no timer '
+        'formula change required for this scramble stack.',
+      )
+      ..writeln()
+      ..writeln('## Flicker fix (complete → crane haul)')
+      ..writeln()
+      ..writeln(
+        'Two gaps: (1) `beginLoadFxHaul` no longer commits load — only '
+        '`markLoadFxGrabbed` does. (2) `grabHideProgress` aligns with claw '
+        '`showCargo` (55% of closeClaw) so board hide and cargo share a frame.',
       )
       ..writeln()
       ..writeln('## Debug level entry')

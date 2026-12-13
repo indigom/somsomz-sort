@@ -3,7 +3,6 @@ import 'package:magic_sort/game/level_config.dart';
 import 'package:magic_sort/game/logic/game_engine.dart';
 import 'package:magic_sort/game/logic/group_sort_solver.dart';
 import 'package:magic_sort/game/logic/level_generator.dart';
-import 'package:magic_sort/game/models/capsule.dart';
 import 'package:magic_sort/game/models/character_type.dart';
 
 void main() {
@@ -96,7 +95,8 @@ void main() {
       expect(hard.capsules.any((c) => c.isComplete), isFalse);
     });
 
-    test('levels 1–100 never start complete and are BFS-solvable', () {
+    test('levels 1–100 never start complete, stay well-mixed, BFS-solvable',
+        () {
       final g = LevelGenerator(seed: 42);
       for (var level = 1; level <= LevelConfig.totalLevels; level++) {
         final state = g.generate(level);
@@ -113,6 +113,12 @@ void main() {
           reason: 'level $level should have a legal forward move',
         );
         final cap = capsuleCapacityForLevel(level);
+        final mix = evaluateBoardMix(state.capsules);
+        expect(
+          mix.isWellMixed(capacity: cap),
+          isTrue,
+          reason: 'level $level under-mixed: $mix',
+        );
         final minMoves = solver.minMoves(
           state.capsules,
           targetLoadCount: state.targetLoadCount,

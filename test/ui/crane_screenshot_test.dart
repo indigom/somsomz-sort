@@ -134,9 +134,28 @@ void main() {
     controller.beginLoadFxHaul();
     await tester.pump();
     expect(controller.isCraneHauling, isTrue);
+    // Board copy must remain until the claw grab callback — no empty gap.
+    expect(controller.state!.capsules[0].loaded, isFalse);
+    expect(controller.loadFx!.grabbed, isFalse);
 
-    await tester.pump(CraneTimeline.total * 0.28);
+    // ~0.1s frame strip through pre-grab haul (grab ≈ 20% of 2400ms ≈ 480ms).
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        controller.state!.capsules[0].loaded,
+        isFalse,
+        reason: 'board capsule vanished at ${(i + 1) * 100}ms before grab',
+      );
+      expect(controller.loadFx!.grabbed, isFalse);
+      await saveFrame(tester, key, 'flicker-proof-${i.toString().padLeft(2, '0')}');
+    }
+
+    // Advance into closeClaw so onGrabbed fires.
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(controller.loadFx!.grabbed, isTrue);
+    expect(controller.state!.capsules[0].loaded, isTrue);
     await saveFrame(tester, key, 'capsule-fx-02-grab');
+    await saveFrame(tester, key, 'flicker-proof-grab');
 
     await tester.pump(CraneTimeline.total * 0.30);
     await saveFrame(tester, key, 'capsule-fx-03-carry');

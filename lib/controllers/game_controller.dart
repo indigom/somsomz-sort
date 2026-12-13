@@ -39,7 +39,7 @@ class CapsuleLoadFx {
 
   final int index;
 
-  /// Snapshot at celebrate start (board slot clears when haul begins).
+  /// Snapshot at celebrate start (board slot clears when claw grabs).
   final Capsule capsule;
 
   CapsuleLoadPhase phase = CapsuleLoadPhase.celebrate;
@@ -267,7 +267,11 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// UI: celebrate hold finished → commit load + start crane haul.
+  /// UI: celebrate hold finished → start crane haul.
+  ///
+  /// Board load is **not** committed yet — the completed capsule stays on the
+  /// board until [markLoadFxGrabbed] so there is no empty-frame flicker
+  /// between haul start and the claw closing.
   void beginLoadFxHaul() {
     final fx = _loadFx;
     final current = _state;
@@ -275,14 +279,18 @@ class GameController extends ChangeNotifier {
     if (current == null) return;
 
     fx.phase = CapsuleLoadPhase.hauling;
-    _commitLoadForFx(fx, current);
     notifyListeners();
   }
 
+  /// Claw closed on the capsule — hide board copy and commit rocket load.
   void markLoadFxGrabbed() {
     final fx = _loadFx;
+    final current = _state;
     if (fx == null || fx.grabbed) return;
     fx.grabbed = true;
+    if (current != null) {
+      _commitLoadForFx(fx, current);
+    }
     notifyListeners();
   }
 

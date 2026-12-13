@@ -23,11 +23,7 @@ void main() {
       final minMoves = solver.minMoves(
         state.capsules,
         targetLoadCount: state.targetLoadCount,
-        maxStates: level <= 40
-            ? 120000
-            : level <= 75
-                ? 250000
-                : 400000,
+        maxStates: g.solverMaxStatesForTest(level),
       );
       expect(minMoves, isNotNull, reason: 'level $level solvable');
       final moves = minMoves!;

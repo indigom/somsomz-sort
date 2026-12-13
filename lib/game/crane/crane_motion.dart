@@ -72,11 +72,17 @@ class CraneTimeline {
     return 0.64;
   }
 
-  /// Progress (0…1) at which the source top character becomes hidden (grabbed).
+  /// Progress (0…1) at which the board capsule hides and claw cargo appears.
+  ///
+  /// Must align with [sampleCranePose]'s `showCargo` flip inside [closeClaw]
+  /// (`moveLocal > 0.55`). Firing at the start of closeClaw left a blank gap
+  /// where the board was already cleared but claw cargo was not yet drawn.
   static double get grabHideProgress {
     var cursor = 0.0;
     for (final entry in weights.entries) {
-      if (entry.key == CranePhase.closeClaw) return cursor;
+      if (entry.key == CranePhase.closeClaw) {
+        return cursor + entry.value * 0.55;
+      }
       cursor += entry.value;
     }
     return 0.22;
@@ -213,6 +219,8 @@ CranePose sampleCranePose({
       clawOpen = 1 - moveLocal;
       carrying = moveLocal > 0.55;
       cargo = claw;
+      // Draw cargo as soon as the claw is mostly closed — same threshold as
+      // [CraneTimeline.grabHideProgress] / board hide.
       showCargo = carrying;
     case CranePhase.ascend:
       trolley = Offset(sourceGrab.dx, railY);

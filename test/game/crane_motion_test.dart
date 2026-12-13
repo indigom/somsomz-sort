@@ -179,6 +179,32 @@ void main() {
       );
       expect(atSource.claw.dy, closeTo(source.dy, 8));
     });
+
+    test('grab hide aligns with claw cargo so there is no blank frame', () {
+      final justBefore = sampleCranePose(
+        t: CraneTimeline.grabHideProgress - 0.001,
+        sourceGrab: source,
+        targetGrab: target,
+        home: home,
+        railY: railY,
+        retractedClawY: retracted,
+      );
+      final atGrab = sampleCranePose(
+        t: CraneTimeline.grabHideProgress + 0.001,
+        sourceGrab: source,
+        targetGrab: target,
+        home: home,
+        railY: railY,
+        retractedClawY: retracted,
+      );
+      // Board still owns the capsule just before grab.
+      expect(justBefore.showCargo, isFalse);
+      expect(justBefore.hideSourceTop, isFalse);
+      // The instant the board hides, claw cargo must already be drawable.
+      expect(atGrab.hideSourceTop, isTrue);
+      expect(atGrab.showCargo, isTrue);
+      expect(atGrab.carrying, isTrue);
+    });
   });
 
   group('computeCapsuleAnchors', () {
