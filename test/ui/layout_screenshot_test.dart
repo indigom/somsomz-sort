@@ -104,29 +104,29 @@ void main() {
     );
   }, timeout: const Timeout(Duration(minutes: 1)));
 
-  testWidgets('layout-5 (level 1 → 3+2)', (tester) async {
+  testWidgets('layout-4-live (level 1 → 2+2)', (tester) async {
     final gen = LevelGenerator(random: Random(7));
-    expect(gen.capsuleCountForLevel(1), 5);
+    expect(gen.capsuleCountForLevel(1), 4);
     await capture(
       tester: tester,
-      name: 'layout-5',
+      name: 'layout-4-live',
       state: gen.generate(1),
     );
   }, timeout: const Timeout(Duration(minutes: 1)));
 
-  testWidgets('layout-6 (level 11 → 3+3)', (tester) async {
+  testWidgets('layout-5 (level 11 → 3+2)', (tester) async {
     final gen = LevelGenerator(random: Random(7));
-    expect(gen.capsuleCountForLevel(11), 6);
+    expect(gen.capsuleCountForLevel(11), 5);
     await capture(
       tester: tester,
-      name: 'layout-6',
+      name: 'layout-5',
       state: gen.generate(11),
     );
   }, timeout: const Timeout(Duration(minutes: 1)));
 
-  testWidgets('layout-max (level 100 → 6+5)', (tester) async {
+  testWidgets('layout-max (level 100 → 5+5)', (tester) async {
     final gen = LevelGenerator(random: Random(7));
-    expect(gen.capsuleCountForLevel(100), 11);
+    expect(gen.capsuleCountForLevel(100), 10);
     await capture(
       tester: tester,
       name: 'layout-max',

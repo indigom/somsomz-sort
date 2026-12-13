@@ -42,14 +42,14 @@ void main() {
       final late = generator.generate(100);
       expect(late.activeTypes.length, CharacterType.maxTypes);
       expect(late.targetLoadCount, CharacterType.maxTypes);
-      expect(late.capsules.length, 8 + 3); // types + empties
+      expect(late.capsules.length, 8 + 2); // types + empties
     });
 
     test('capsule count grows with types and empties', () {
-      expect(generator.capsuleCountForLevel(1), 5); // 3+2
-      expect(generator.capsuleCountForLevel(20), 6); // 4+2
-      expect(generator.capsuleCountForLevel(50), 8); // 6+2
-      expect(generator.capsuleCountForLevel(80), 11); // 8+3
+      expect(generator.capsuleCountForLevel(1), 4); // 3+1
+      expect(generator.capsuleCountForLevel(20), 5); // 4+1
+      expect(generator.capsuleCountForLevel(50), 7); // 6+1
+      expect(generator.capsuleCountForLevel(80), 10); // 8+2
     });
 
     test('capacity bands: 4 / 5 / 6 / 7 by level', () {
@@ -86,12 +86,13 @@ void main() {
     });
 
     test('levels are generated with empty helper capsules in the layout', () {
-      expect(generator.emptyCapsuleCountForLevel(1), 2);
-      expect(generator.emptyCapsuleCountForLevel(100), 3);
+      expect(generator.emptyCapsuleCountForLevel(1), 1);
+      expect(generator.emptyCapsuleCountForLevel(50), 1);
+      expect(generator.emptyCapsuleCountForLevel(100), 2);
       final easy = generator.generate(1);
-      expect(easy.capsules.length, 3 + 2);
+      expect(easy.capsules.length, 3 + 1);
       final hard = generator.generate(100);
-      expect(hard.capsules.length, 8 + 3);
+      expect(hard.capsules.length, 8 + 2);
       expect(hard.capsules.any((c) => c.isComplete), isFalse);
     });
 
@@ -146,14 +147,17 @@ void main() {
       expect(c.capsules, a.capsules);
     });
 
-    test('timer scales fairly with level and stays positive', () {
+    test('timer is ~60% of prior full budget with a playable floor', () {
       final t1 = generator.timerSecondsForLevel(1);
       final t50 = generator.timerSecondsForLevel(50);
       final t100 = generator.timerSecondsForLevel(100);
-      expect(t1, greaterThanOrEqualTo(50));
+      expect(t1, greaterThanOrEqualTo(LevelGenerator.minTimerSeconds));
+      expect(t1, greaterThanOrEqualTo(30));
+      expect(t1, lessThan(50)); // trimmed from prior ~56s
       expect(t50, greaterThan(t1));
       expect(t100, greaterThan(t50));
-      expect(t100, lessThan(8 * 60));
+      expect(t100, closeTo(212, 8)); // prior ~354 × 0.6
+      expect(t100, lessThan(5 * 60));
     });
 
     test('scramble depth increases into late bands', () {

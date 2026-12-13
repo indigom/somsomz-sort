@@ -47,12 +47,13 @@ class LevelGenerator {
   }
 
   /// Extra empty capsules so the puzzle stays playable as type count grows.
+  ///
+  /// One fewer helper than the prior 2/2/3 curve; always keep ≥1 empty.
+  /// Types ≤6 → 1 (was 2); types 7–8 → 2 (was 3).
   int emptyCapsuleCountForLevel(int level) {
     final types = typeCountForLevel(level);
-    if (types <= 4) return 2;
-    if (types <= 6) return 2;
-    // 7–8 types: one more empty buffer.
-    return 3;
+    if (types <= 6) return 1;
+    return 2;
   }
 
   int capsuleCountForLevel(int level) =>
@@ -61,17 +62,20 @@ class LevelGenerator {
   /// Tube capacity for [level] — delegates to [capsuleCapacityForLevel].
   int capacityForLevel(int level) => capsuleCapacityForLevel(level);
 
-  /// Timer scales with types and scramble depth; stays fair through L100.
-  /// (Unchanged by capacity scaling — measure impact separately.)
+  /// Minimum timer so early levels stay playable after the 60% trim.
+  static const int minTimerSeconds = 30;
+
+  /// Timer scales with types and scramble depth, then ~60% of that budget.
+  ///
+  /// Prior full curve ≈ L1 56s / L100 354s; after trim ≈ L1 34s / L100 212s.
   int timerSecondsForLevel(int level) {
     final L = level.clamp(1, totalLevels);
     final types = typeCountForLevel(L);
-    // Base for 3-type early levels, then grow with types and late-game depth.
-    // L1 ≈ 60s, mid ≈ 2–3 min, L100 ≈ ~4.5 min.
-    return 50 +
+    final full = 50 +
         (types - 3) * 25 +
         (L * 1.6).round() +
         (scrambleMovesForLevel(L) / 4).round();
+    return max(minTimerSeconds, (full * 0.6).round());
   }
 
   /// How many reverse pours to scramble the solved board.

@@ -5,7 +5,7 @@ import 'package:magic_sort/game/level_config.dart';
 import 'package:magic_sort/game/logic/group_sort_solver.dart';
 import 'package:magic_sort/game/logic/level_generator.dart';
 
-/// Writes capacity scaling measurements for the agent report.
+/// Rewrites capacity-scaling-report.md with tighter timer + empties measurements.
 void main() {
   test('write capacity-scaling-report.md', () async {
     final g = LevelGenerator(seed: 42);
@@ -30,43 +30,51 @@ void main() {
       ..writeln('| 75–100 | 7 |')
       ..writeln()
       ..writeln(
-        'Single API: `capsuleCapacityForLevel` in `lib/game/level_config.dart` '
-        '(also `LevelGenerator.capacityForLevel`).',
+        'Single API: `capsuleCapacityForLevel` in `lib/game/level_config.dart`.',
+      )
+      ..writeln()
+      ..writeln('## Empty helpers (tightened)')
+      ..writeln()
+      ..writeln('| Type band (levels) | Old empties | New empties |')
+      ..writeln('|--------------------|------------:|------------:|')
+      ..writeln('| 3 types (L1–10) | 2 | 1 |')
+      ..writeln('| 4 types (L11–25) | 2 | 1 |')
+      ..writeln('| 5 types (L26–40) | 2 | 1 |')
+      ..writeln('| 6 types (L41–55) | 2 | 1 |')
+      ..writeln('| 7 types (L56–75) | 3 | 2 |')
+      ..writeln('| 8 types (L76–100) | 3 | 2 |')
+      ..writeln()
+      ..writeln('## Timer (~60% of prior full curve)')
+      ..writeln()
+      ..writeln(
+        'Prior full budget ≈ L1 56s / L100 354s. New: '
+        '`max(30, round(full × 0.6))` → L1 ≈ 34s / L100 ≈ 212s.',
       )
       ..writeln()
       ..writeln('## Capsule art')
       ..writeln()
       ..writeln(
-        'Raster tubes use a **vertical 3-slice stretch** (`CapsuleTubeArt`): '
-        'top/bottom chrome sized from tube width; middle band stretches for '
-        'taller capacities (5–7). Placeholder glass still uses decoration + '
-        'capacity-aware character slots.',
+        'Vertical 3-slice stretch (`CapsuleTubeArt`) for raster tubes; '
+        'placeholder glass uses capacity-aware slots.',
       )
       ..writeln()
       ..writeln('## Solver gate')
       ..writeln()
       ..writeln(
-        'Generation BFS `maxStates` scales with type count and capacity '
-        '(×1.5 / ×2.0 / ×2.8 for cap 5 / 6 / 7). Levels 1–100 remain '
-        'BFS-solvable under whole-run rules (seed 42).',
+        'BFS `maxStates` scales with types + capacity (×1.5 / ×2 / ×2.8 for '
+        'cap 5 / 6 / 7). Levels 1–100 solvable under whole-run rules (seed 42).',
       )
       ..writeln()
-      ..writeln('## Timer')
+      ..writeln('## Sample levels after tighter timer + empties (seed 42)')
       ..writeln()
       ..writeln(
-        'Timer formula unchanged (not capacity-adjusted). Table measures '
-        'min-moves vs existing timer after capacity increase.',
-      )
-      ..writeln()
-      ..writeln('## Sample levels (seed 42)')
-      ..writeln()
-      ..writeln(
-        '| Level | Types | Capacity | Min moves | Timer (s) | Sec / min-move |',
+        '| Level | Types | Capacity | Empties | Min moves | Timer (s) | Sec / min-move |',
       )
       ..writeln(
-        '|------:|------:|---------:|----------:|----------:|---------------:|',
+        '|------:|------:|---------:|--------:|----------:|----------:|---------------:|',
       );
 
+    final genSw = Stopwatch()..start();
     for (final level in levels) {
       final state = g.generate(level);
       final minMoves = solver.minMoves(
@@ -77,15 +85,21 @@ void main() {
       expect(minMoves, isNotNull, reason: 'L$level solvable');
       final moves = minMoves!;
       final timer = state.timerSecondsTotal;
-      final secPer = timer / moves;
+      final empties = g.emptyCapsuleCountForLevel(level);
       buf.writeln(
         '| $level | ${state.targetLoadCount} | '
-        '${capsuleCapacityForLevel(level)} | $moves | $timer | '
-        '${secPer.toStringAsFixed(2)} |',
+        '${capsuleCapacityForLevel(level)} | $empties | $moves | $timer | '
+        '${(timer / moves).toStringAsFixed(2)} |',
       );
     }
+    genSw.stop();
 
     buf
+      ..writeln()
+      ..writeln(
+        'Sample generate+solve wall time for 8 levels: '
+        '${genSw.elapsedMilliseconds}ms.',
+      )
       ..writeln()
       ..writeln('## Debug level entry')
       ..writeln()
