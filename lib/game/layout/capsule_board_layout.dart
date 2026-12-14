@@ -70,12 +70,20 @@ CapsuleBoardMetrics computeCapsuleBoardLayout({
   double? aspectRatio,
 }) {
   final cap = capacity.clamp(4, 7);
-  // Prefer aspect grows with slots so 7-high tubes stay readable.
-  final resolvedAspect = aspectRatio ?? (0.58 + cap * 0.62);
-  final resolvedMinH = minCapsuleHeight ?? (18.0 + cap * 24.0);
-  final resolvedMaxH = maxCapsuleHeight ?? (48.0 + cap * 34.0).clamp(180.0, 300.0);
   final split = CapsuleRowSplit.forCount(capsuleCount);
-  if (split.widestRowCount == 0 || maxWidth <= 0 || maxHeight <= 0) {
+  final cols = split.widestRowCount;
+  final rows = split.rowCount;
+  // Prefer aspect grows with slots so taller tubes stay readable. On dense
+  // boards (L56+: 5-wide / 9 tubes) width is the binding constraint — stretch
+  // height a bit so 6–7 slot stacks keep chrome clearance in the shaft.
+  var resolvedAspect = aspectRatio ?? (0.58 + cap * 0.62);
+  if (aspectRatio == null && cols >= 5 && cap >= 6) {
+    resolvedAspect *= 1.12;
+  }
+  final resolvedMinH = minCapsuleHeight ?? (18.0 + cap * 24.0);
+  final resolvedMaxH =
+      maxCapsuleHeight ?? (48.0 + cap * 34.0).clamp(180.0, 300.0);
+  if (cols == 0 || maxWidth <= 0 || maxHeight <= 0) {
     return CapsuleBoardMetrics(
       split: split,
       capsuleWidth: minCapsuleWidth,
@@ -84,9 +92,6 @@ CapsuleBoardMetrics computeCapsuleBoardLayout({
       characterSize: minCapsuleWidth * 0.62,
     );
   }
-
-  final cols = split.widestRowCount;
-  final rows = split.rowCount;
 
   final widthBudget =
       (maxWidth - gap * (cols - 1)).clamp(1.0, double.infinity) / cols;
@@ -148,7 +153,9 @@ CapsuleBoardMetrics computeCapsuleBoardLayout({
     }
   }
 
-  final characterSize = (width * 0.62).clamp(18.0, 48.0);
+  // Floor tracks width so dense/narrow tubes don't force oversized chars.
+  final characterSize =
+      (width * 0.62).clamp((width * 0.48).clamp(12.0, 18.0), 48.0);
 
   return CapsuleBoardMetrics(
     split: split,

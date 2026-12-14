@@ -21,11 +21,37 @@ void main() {
         height: contentH,
         forRasterArt: true,
       );
-      expect(glass.contentHeight(contentH) / contentH, greaterThan(0.70));
+      // Placeholder chrome clears border-radius caps but keeps most height
+      // for slots (especially capacity 6–7).
+      expect(glass.contentHeight(contentH) / contentH, greaterThan(0.55));
+      expect(glass.contentHeight(contentH) / contentH, lessThan(0.92));
       expect(art.contentHeight(contentH) / contentH, greaterThan(0.45));
-      expect(glass.top + glass.bottom, lessThan(art.top + art.bottom));
+      expect(glass.top, greaterThanOrEqualTo(8));
+      expect(glass.bottom, greaterThanOrEqualTo(10));
       final slotH = glass.contentHeight(contentH) / cap;
-      expect(slotH, greaterThan(18));
+      expect(slotH, greaterThan(14));
     }
+  });
+
+  test('dense L56-style tubes keep slots clear of cap radii', () {
+    // 5-wide board cell ≈ 45×208 at capacity 6 (dense aspect stretch).
+    const width = 44.8;
+    const height = 215.6;
+    final padX = (width * 0.1).clamp(3.0, 6.0);
+    final outer = (height * 0.02).clamp(2.0, 6.0);
+    final contentH = height - 2 * outer;
+    final topRadius = (width * 0.32).clamp(10.0, 18.0);
+    final bottomRadius = (width * 0.5).clamp(14.0, 28.0);
+    final chrome = capsuleChromeForRadii(
+      topRadius: topRadius,
+      bottomRadius: bottomRadius,
+      padTop: outer,
+      padBottom: outer,
+      contentHeight: contentH,
+    );
+    // Chrome (inside pad) should clear the outer geometric caps.
+    expect(chrome.top + outer, greaterThanOrEqualTo(topRadius * 0.90));
+    expect(chrome.bottom + outer, greaterThanOrEqualTo(bottomRadius * 0.85));
+    expect(chrome.contentHeight(contentH) / 6, greaterThan(18));
   });
 }

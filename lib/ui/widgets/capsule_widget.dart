@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../game/layout/capsule_chrome.dart';
 import '../../game/models/capsule.dart';
 import '../assets/capsule_art.dart';
 import '../theme.dart';
@@ -138,11 +139,21 @@ class CapsuleWidget extends StatelessWidget {
           builder: (context, contentConstraints) {
             final contentW = contentConstraints.maxWidth;
             final contentH = contentConstraints.maxHeight;
-            final chrome = CapsuleTubeArt.chromeInsets(
-              width: contentW,
-              height: contentH,
-              forRasterArt: asset != null,
-            );
+            // Placeholder glass clears BoxDecoration radii; raster art uses
+            // 3-slice chrome. Shared helper keeps crane anchors in sync.
+            final chrome = asset != null
+                ? CapsuleTubeArt.chromeInsets(
+                    width: contentW,
+                    height: contentH,
+                    forRasterArt: true,
+                  )
+                : capsuleChromeForRadii(
+                    topRadius: topRadius,
+                    bottomRadius: bottomRadius,
+                    padTop: padTop,
+                    padBottom: padBottom,
+                    contentHeight: contentH,
+                  );
             return Stack(
               fit: StackFit.expand,
               children: [
@@ -164,17 +175,17 @@ class CapsuleWidget extends StatelessWidget {
                     builder: (context, slotConstraints) {
                       final slots = capsule.capacity.clamp(1, 12);
                       final slotH = slotConstraints.maxHeight / slots;
-                      // Fill the slot: diameter follows slot height (width is only
-                      // a hard cap). Board [characterSize] is a soft floor.
+                      // Sit inside the slot with air — dense 6–7 stacks used
+                      // to kiss the rounded dome/heel.
                       final rawChar = math.min(
-                        slotConstraints.maxWidth * 0.94,
-                        math.max(charSize * 0.9, slotH * 0.92),
+                        slotConstraints.maxWidth * 0.84,
+                        math.max(charSize * 0.78, slotH * 0.78),
                       );
-                      final maxChar = math.max(8.0, slotH * 0.96);
+                      final maxChar = math.max(8.0, slotH * 0.84);
                       final fittedChar = rawChar.clamp(8.0, maxChar);
-                      // Mild sticky glue — strong overlap used to leave a large
-                      // empty dome gap on full monochrome tubes.
-                      final stickyOverlap = fittedChar * 0.12;
+                      // Mild sticky glue — keep pull small so stacks don't
+                      // sag into the heel on tall capacities.
+                      final stickyOverlap = fittedChar * 0.05;
                       final n = capsule.characters.length;
                       final hideFrom = n - hideTopCount;
 
