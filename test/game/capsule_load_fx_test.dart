@@ -5,10 +5,12 @@ import 'package:magic_sort/game/fx/character_jump.dart';
 
 void main() {
   group('CapsuleLoadFxTiming', () {
-    test('celebrate window is 0.8–1.2s', () {
+    test('celebrate delay is minimal so the claw reacts right away', () {
       final ms = CapsuleLoadFxTiming.celebrate.inMilliseconds;
-      expect(ms, greaterThanOrEqualTo(800));
-      expect(ms, lessThanOrEqualTo(1200));
+      expect(ms, greaterThanOrEqualTo(100));
+      expect(ms, lessThanOrEqualTo(300));
+      // Haul motion duration is independent (still ~2.4s).
+      expect(CraneTimeline.total.inMilliseconds, 2400);
     });
 
     test('haul uses crane timeline', () {

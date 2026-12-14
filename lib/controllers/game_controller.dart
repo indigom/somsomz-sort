@@ -196,14 +196,38 @@ class GameController extends ChangeNotifier {
     unawaited(noteUserGesture());
     final current = _state;
     if (current == null || !current.isPlaying) return;
+    // Last cargo already committed — board is clearing; ignore pours.
+    // (Rocket still waits for haul + [rocketLaunchDelay] before isWon.)
     if (_pendingWin) return;
 
+    // Jump arc briefly locks pours, but celebrate / crane haul do **not**.
+    // While locked, still allow select / deselect so play stays responsive;
+    // pours are queued and flush when the jump ends.
     if (isBoardLocked) {
+      if (_trySelectDuringLock(current, index)) return;
       _queuedTap = index;
       return;
     }
 
     _handleTap(current, index);
+  }
+
+  /// Selection-only updates while a jump arc is playing (no board mutation).
+  bool _trySelectDuringLock(GameState current, int index) {
+    if (index < 0 || index >= current.capsules.length) return false;
+    final capsule = current.capsules[index];
+    if (capsule.loaded || capsule.isComplete) return false;
+
+    if (current.selectedIndex == null) {
+      if (capsule.isEmpty) return false;
+      _applyState(current.copyWith(selectedIndex: index));
+      return true;
+    }
+    if (current.selectedIndex == index) {
+      _applyState(current.copyWith(clearSelection: true));
+      return true;
+    }
+    return false;
   }
 
   void _handleTap(GameState current, int index) {

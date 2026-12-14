@@ -24,7 +24,8 @@ class CraneTimeline {
   const CraneTimeline._();
 
   /// Full grab → high hover → slow drop → retract.
-  /// Longer than the prior 1755ms so the higher fall + gentler easing reads clearly.
+  /// Movement pace stays at 2400ms; reaction delay after complete is
+  /// [CapsuleLoadFxTiming.celebrate], not this duration.
   static const Duration total = Duration(milliseconds: 2400);
 
   /// Claw Y floor so a hanging capsule clears the top HUD / timer band.

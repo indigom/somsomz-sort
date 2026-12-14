@@ -24,7 +24,7 @@ void main() {
       expect(CraneTimeline.phaseAt(1).phase, CranePhase.done);
     });
 
-    test('release happens after grab; haul is 2400ms for higher/slower drop', () {
+    test('release happens after grab; haul motion stays 2400ms', () {
       expect(
         CraneTimeline.releaseCommitProgress,
         greaterThan(CraneTimeline.grabHideProgress),
