@@ -27,7 +27,7 @@ void main() {
   });
 
   test('complete capsule: celebrate then haul commits load; win waits for FX',
-      () {
+      () async {
     controller.debugLoadState(
       GameState(
         level: 1,
@@ -82,6 +82,14 @@ void main() {
 
     controller.completeLoadFx();
     expect(controller.isLoadFxAnimating, isFalse);
+    // Last cargo done — still on pad during the post-haul beat.
+    expect(controller.debugPendingWin, isTrue);
+    expect(controller.state!.isWon, isFalse);
+    expect(controller.isAwaitingClearPresentation, isTrue);
+
+    await Future<void>.delayed(
+      GameController.rocketLaunchDelay + const Duration(milliseconds: 50),
+    );
     expect(controller.debugPendingWin, isFalse);
     expect(controller.state!.isWon, isTrue);
   });
@@ -144,7 +152,7 @@ void main() {
     expect(controller.state!.capsules[1].top, CharacterType.lime);
   });
 
-  test('queues multiple completes; win only after last haul', () {
+  test('queues multiple completes; win only after last haul', () async {
     controller.debugLoadState(
       GameState(
         level: 1,
@@ -196,10 +204,15 @@ void main() {
     controller.commitLoadFxRelease();
     controller.completeLoadFx();
     expect(controller.loadFx, isNull);
+    expect(controller.state!.isWon, isFalse);
+    expect(controller.debugPendingWin, isTrue);
+    await Future<void>.delayed(
+      GameController.rocketLaunchDelay + const Duration(milliseconds: 50),
+    );
     expect(controller.state!.isWon, isTrue);
   });
 
-  test('pending win freezes timeout until haul finishes', () {
+  test('pending win freezes timeout until haul finishes', () async {
     controller.debugLoadState(
       GameState(
         level: 1,
@@ -238,7 +251,53 @@ void main() {
     expect(controller.state!.outcome, isNot(LevelOutcome.failedTimeout));
 
     controller.completeLoadFx();
+    expect(controller.state!.isWon, isFalse);
+    await Future<void>.delayed(
+      GameController.rocketLaunchDelay + const Duration(milliseconds: 50),
+    );
     expect(controller.state!.isWon, isTrue);
+  });
+
+  test('restart during post-haul beat cancels rocket launch', () async {
+    controller.debugLoadState(
+      GameState(
+        level: 1,
+        capsules: const [
+          Capsule(
+            characters: [
+              CharacterType.aqua,
+              CharacterType.aqua,
+              CharacterType.aqua,
+            ],
+          ),
+          Capsule(characters: [CharacterType.aqua]),
+          Capsule(),
+        ],
+        timerSecondsRemaining: 60,
+        timerSecondsTotal: 60,
+        loadedCount: 0,
+        targetLoadCount: 1,
+        undoAvailable: true,
+      ),
+    );
+
+    controller.tapCapsule(1);
+    controller.tapCapsule(0);
+    controller.completeCharacterJump();
+    controller.beginLoadFxHaul();
+    controller.markLoadFxGrabbed();
+    controller.commitLoadFxRelease();
+    controller.completeLoadFx();
+    expect(controller.state!.isWon, isFalse);
+    expect(controller.isAwaitingClearPresentation, isTrue);
+
+    controller.restartLevel();
+    await Future<void>.delayed(
+      GameController.rocketLaunchDelay + const Duration(milliseconds: 80),
+    );
+    expect(controller.state!.isWon, isFalse);
+    expect(controller.state!.level, 1);
+    expect(controller.state!.loadedCount, 0);
   });
 
   test('sound toggle persists', () async {
