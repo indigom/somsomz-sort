@@ -30,12 +30,14 @@ class CapsuleCharacterStackMetrics {
 
   double get pitch => charSize + gap;
 
-  /// Bottom of character [index] (0 = bottom of stack) within the band.
+  /// Bottom edge of character [index] (0 = bottom of stack) within the band.
+  ///
+  /// Slot positions are fixed to the full-[capacity] pitch (size/gap unchanged).
+  /// Partial fills stay bottom-aligned — characters never float or recenter.
+  /// [count] is unused (kept so call sites stay readable).
   double stackBottom(int index, int count) {
-    if (count <= 0) return 0;
-    final stackH = charSize + (count - 1) * pitch;
-    final base = (bandHeight - stackH) / 2;
-    return base + index * pitch;
+    if (index < 0) return 0;
+    return index * pitch;
   }
 
   /// Character center Y measured from the content box top.
