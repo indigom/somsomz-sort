@@ -78,13 +78,17 @@ class LevelGenerator {
 
   /// Timer scales with types and scramble depth, then ~72% of that budget.
   ///
-  /// Full curve ≈ L1 55s / L100 354s. Prior 60% trim ≈ L1 33s / L100 212s;
-  /// this stack multiplies that by 1.2 → `full × 0.72` ≈ L1 40s / L100 255s.
+  /// Level 1 is fixed at [levelOneTimerSeconds] (90s) so the first stage
+  /// starts generous. From level 2 up, the curve is unchanged
+  /// (`full × 0.72`, floor [minTimerSeconds]) ≈ L2 ~41s / L100 255s.
   ///
   /// Note: PR #3 halved the full budget; later #12/#14 superseded that with
   /// the 60%→72% curve + floor kept above.
+  static const int levelOneTimerSeconds = 90;
+
   int timerSecondsForLevel(int level) {
     final L = level.clamp(1, totalLevels);
+    if (L == 1) return levelOneTimerSeconds;
     final types = typeCountForLevel(L);
     final full = 50 +
         (types - 3) * 25 +

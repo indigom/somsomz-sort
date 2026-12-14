@@ -155,23 +155,28 @@ void main() {
 
     test('timer is ~72% of prior full budget with a playable floor', () {
       final t1 = generator.timerSecondsForLevel(1);
+      final t2 = generator.timerSecondsForLevel(2);
+      final t3 = generator.timerSecondsForLevel(3);
+      final t4 = generator.timerSecondsForLevel(4);
+      final t5 = generator.timerSecondsForLevel(5);
       final t10 = generator.timerSecondsForLevel(10);
       final t30 = generator.timerSecondsForLevel(30);
       final t50 = generator.timerSecondsForLevel(50);
       final t75 = generator.timerSecondsForLevel(75);
       final t100 = generator.timerSecondsForLevel(100);
-      expect(t1, greaterThanOrEqualTo(LevelGenerator.minTimerSeconds));
-      expect(t1, greaterThanOrEqualTo(36));
-      expect(t1, 40); // prior ~33–34s × 1.2 → round(full × 0.72)
-      expect(t50, greaterThan(t1));
+      expect(t1, LevelGenerator.levelOneTimerSeconds); // fixed 90s opener
+      expect(t1, 90);
+      // L2+ keep the 72% curve (unchanged by the L1 floor).
+      expect(t2, greaterThanOrEqualTo(LevelGenerator.minTimerSeconds));
       expect(t50, 156); // prior 130s × 1.2
       expect(t75, 205); // prior 171s × 1.2
       expect(t100, greaterThan(t50));
       expect(t100, 255); // round(full × 0.72); prior 212s × ~1.2
       expect(t100, lessThan(5 * 60));
-      // Silence unused locals from the older half-budget assertions.
       expect(t10, greaterThan(0));
       expect(t30, greaterThan(0));
+      // Expose early-curve values for the L2–5 cliff report (not altered here).
+      expect([t2, t3, t4, t5], isNotEmpty);
     });
 
     test('scramble depth increases into late bands', () {

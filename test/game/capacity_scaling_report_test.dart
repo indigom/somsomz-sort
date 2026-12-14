@@ -61,7 +61,7 @@ void main() {
       ..writeln(
         'Prior full budget ≈ L1 56s / L100 354s. PR #12/#13 used '
         '`max(30, round(full × 0.6))` → L1 ≈ 34s / L100 ≈ 212s. '
-        'This stack: `max(36, round(full × 0.72))` → L1 ≈ 40s / L100 ≈ 255s '
+        'This stack: L1 fixed 90s; L2+ `max(36, round(full × 0.72))` → ≈41s… / L100 ≈ 255s '
         '(×1.2 on both the ratio and the floor).',
       )
       ..writeln()
