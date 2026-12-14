@@ -30,16 +30,14 @@ void main() {
     expect(RocketArt.placeholder.hasFlameArt, isFalse);
   });
 
-  test('CharacterArt smile hooks default to null paths', () {
+  test('CharacterArt bundles idle + smile raster for every type', () {
     for (final type in CharacterType.values) {
       final art = CharacterArt.of(type);
-      expect(art.assetPath, isNull);
-      expect(art.smileAssetPath, isNull);
+      expect(art.hasRasterArt, isTrue);
+      expect(art.assetPath, CharacterArt.suggestedIdlePath(type));
+      expect(art.smileAssetPath, CharacterArt.suggestedSmilePath(type));
       expect(art.smileEmoji, isNotEmpty);
-      expect(
-        CharacterArt.suggestedSmilePath(type),
-        'assets/characters/${type.name}_smile.png',
-      );
+      expect(art.primary, isNot(equals(art.secondary)));
     }
   });
 

@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../game/models/character_type.dart';
 
-/// Placeholder visual mapping for characters.
+/// Visual mapping for characters (idle + smile raster art).
 ///
-/// To drop in real art later:
-/// 1. Add images under `assets/characters/` (e.g. `aqua.png`, `aqua_smile.png`)
-///    and declare `assets/characters/` in `pubspec.yaml`.
-/// 2. Set [assetPath] / [smileAssetPath] (see expected paths below).
+/// Hat-art mapping (source `char{N}-{idle,smile}.png`):
+/// - aqua ← char2 mint-teal hat
+/// - coral ← char6 strawberry-pink hat
+/// - lime ← char5 strawberry-beige hat (green leaf accents)
+/// - violet ← char8 lavender hat
+/// - amber ← char4 orange-ear hat
+/// - sky ← char7 white/black spotted hat
+/// - rose ← char3 pink hat
+/// - mint ← char1 leopard-beige hat
+///
+/// [primary]/[secondary] track hat colors so glow/markers stay distinguishable.
 class CharacterArt {
   const CharacterArt({
     required this.emoji,
@@ -33,66 +40,92 @@ class CharacterArt {
   /// Smiling face art, e.g. `assets/characters/aqua_smile.png`.
   final String? smileAssetPath;
 
+  bool get hasRasterArt => assetPath != null || smileAssetPath != null;
+
   static const Map<CharacterType, CharacterArt> catalog = {
     CharacterType.aqua: CharacterArt(
       emoji: '👽',
       smileEmoji: '😁',
-      primary: Color(0xFF2EC4B6),
-      secondary: Color(0xFF1B9AAA),
+      // Mint-teal sherpa hat (char2).
+      primary: Color(0xFF5EBEB2),
+      secondary: Color(0xFF2A9B8F),
       labelKo: '아쿠아',
+      assetPath: 'assets/characters/aqua.png',
+      smileAssetPath: 'assets/characters/aqua_smile.png',
     ),
     CharacterType.coral: CharacterArt(
       emoji: '🚀',
       smileEmoji: '😆',
-      primary: Color(0xFFFF6B6B),
-      secondary: Color(0xFFE85D4C),
+      // Strawberry-pink hat (char6).
+      primary: Color(0xFFFF7A8A),
+      secondary: Color(0xFFE85D6C),
       labelKo: '코랄',
+      assetPath: 'assets/characters/coral.png',
+      smileAssetPath: 'assets/characters/coral_smile.png',
     ),
     CharacterType.lime: CharacterArt(
       emoji: '🛸',
       smileEmoji: '😄',
-      primary: Color(0xFF8AC926),
-      secondary: Color(0xFF6A9B1D),
+      // Strawberry-beige hat + green leaf accents (char5).
+      primary: Color(0xFFE8C4A0),
+      secondary: Color(0xFF7CB518),
       labelKo: '라임',
+      assetPath: 'assets/characters/lime.png',
+      smileAssetPath: 'assets/characters/lime_smile.png',
     ),
     CharacterType.violet: CharacterArt(
       emoji: '👾',
       smileEmoji: '🤩',
-      primary: Color(0xFF9B5DE5),
-      secondary: Color(0xFF7B2CBF),
+      // Lavender hat (char8).
+      primary: Color(0xFFB89AD9),
+      secondary: Color(0xFF8B6BB8),
       labelKo: '바이올렛',
+      assetPath: 'assets/characters/violet.png',
+      smileAssetPath: 'assets/characters/violet_smile.png',
     ),
     CharacterType.amber: CharacterArt(
       emoji: '⭐',
       smileEmoji: '😊',
-      primary: Color(0xFFFFB703),
-      secondary: Color(0xFFFB8500),
+      // Orange-ear hat (char4).
+      primary: Color(0xFFFF9F1C),
+      secondary: Color(0xFFF77F00),
       labelKo: '앰버',
+      assetPath: 'assets/characters/amber.png',
+      smileAssetPath: 'assets/characters/amber_smile.png',
     ),
     CharacterType.sky: CharacterArt(
       emoji: '🌙',
       smileEmoji: '😃',
-      primary: Color(0xFF4CC9F0),
-      secondary: Color(0xFF4361EE),
+      // White/black spotted hat (char7) — cream + ink markers.
+      primary: Color(0xFFE8E4E0),
+      secondary: Color(0xFF4A4543),
       labelKo: '스카이',
+      assetPath: 'assets/characters/sky.png',
+      smileAssetPath: 'assets/characters/sky_smile.png',
     ),
     CharacterType.rose: CharacterArt(
       emoji: '🪐',
       smileEmoji: '🥰',
-      primary: Color(0xFFF72585),
-      secondary: Color(0xFFB5179E),
+      // Pink hat (char3).
+      primary: Color(0xFFFF6B9D),
+      secondary: Color(0xFFE0407A),
       labelKo: '로즈',
+      assetPath: 'assets/characters/rose.png',
+      smileAssetPath: 'assets/characters/rose_smile.png',
     ),
     CharacterType.mint: CharacterArt(
       emoji: '☄️',
       smileEmoji: '😺',
-      primary: Color(0xFF80ED99),
-      secondary: Color(0xFF57CC99),
+      // Leopard-beige hat (char1) — warm tan markers.
+      primary: Color(0xFFD4A574),
+      secondary: Color(0xFFA67C52),
       labelKo: '민트',
+      assetPath: 'assets/characters/mint.png',
+      smileAssetPath: 'assets/characters/mint_smile.png',
     ),
   };
 
-  /// Suggested on-disk names once art is ready (not loaded until paths are set).
+  /// Suggested on-disk names (matches bundled raster layout).
   static String suggestedIdlePath(CharacterType type) =>
       'assets/characters/${type.name}.png';
 

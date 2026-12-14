@@ -4,7 +4,7 @@ import '../../game/models/character_type.dart';
 import '../assets/character_art.dart';
 import '../theme.dart';
 
-/// Placeholder character drawn with widgets (easy to swap for Image.asset).
+/// Character face — raster art when bundled, emoji placeholder otherwise.
 class CharacterWidget extends StatelessWidget {
   const CharacterWidget({
     super.key,
@@ -31,26 +31,102 @@ class CharacterWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final art = CharacterArt.of(type);
     final glyph = smiling ? art.smileEmoji : art.emoji;
-    final asset = smiling ? art.smileAssetPath : art.assetPath;
+    final asset = smiling
+        ? (art.smileAssetPath ?? art.assetPath)
+        : art.assetPath;
 
-    Widget face;
+    final highlight = lifted || groupSelected;
+    final Widget child;
     if (asset != null) {
-      face = Image.asset(
-        asset,
+      // Full raster face — soft glow only, no colored circle behind the PNG.
+      child = SizedBox(
         width: size,
         height: size,
-        fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) => Text(
-          glyph,
-          style: TextStyle(fontSize: size * 0.48),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: art.primary.withValues(
+                  alpha: smiling ? 0.55 : (highlight ? 0.5 : 0.28),
+                ),
+                blurRadius: smiling ? 12 : (highlight ? 10 : 5),
+                offset: const Offset(0, 2),
+              ),
+              if (sticky)
+                BoxShadow(
+                  color: art.primary.withValues(alpha: 0.45),
+                  blurRadius: 2,
+                  offset: Offset(0, -size * 0.1),
+                  spreadRadius: 0.5,
+                ),
+              if (highlight)
+                BoxShadow(
+                  color: MagicSortTheme.accent.withValues(alpha: 0.45),
+                  blurRadius: 8,
+                  spreadRadius: 0.5,
+                ),
+            ],
+          ),
+          child: Image.asset(
+            asset,
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (context, error, stackTrace) =>
+                _PlaceholderFace(art: art, glyph: glyph, size: size, highlight: highlight, sticky: sticky, smiling: smiling),
+          ),
         ),
       );
     } else {
-      face = Text(glyph, style: TextStyle(fontSize: size * 0.48));
+      child = _PlaceholderFace(
+        art: art,
+        glyph: glyph,
+        size: size,
+        highlight: highlight,
+        sticky: sticky,
+        smiling: smiling,
+      );
     }
 
-    final highlight = lifted || groupSelected;
-    final child = Container(
+    if (!smiling) {
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        transform: Matrix4.translationValues(
+          0,
+          highlight ? -size * 0.18 : 0,
+          0,
+        ),
+        child: child,
+      );
+    }
+
+    return _SmileBounce(size: size, child: child);
+  }
+}
+
+class _PlaceholderFace extends StatelessWidget {
+  const _PlaceholderFace({
+    required this.art,
+    required this.glyph,
+    required this.size,
+    required this.highlight,
+    required this.sticky,
+    required this.smiling,
+  });
+
+  final CharacterArt art;
+  final String glyph;
+  final double size;
+  final bool highlight;
+  final bool sticky;
+  final bool smiling;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -85,23 +161,8 @@ class CharacterWidget extends StatelessWidget {
         ),
       ),
       alignment: Alignment.center,
-      child: face,
+      child: Text(glyph, style: TextStyle(fontSize: size * 0.48)),
     );
-
-    if (!smiling) {
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        transform: Matrix4.translationValues(
-          0,
-          highlight ? -size * 0.18 : 0,
-          0,
-        ),
-        child: child,
-      );
-    }
-
-    return _SmileBounce(size: size, child: child);
   }
 }
 
