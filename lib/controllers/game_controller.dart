@@ -81,8 +81,14 @@ class GameController extends ChangeNotifier {
   int _rejectPulse = 0;
   Timer? _rejectTimer;
 
-  /// All targets logically loaded; win dialog waits until haul FX finishes.
+  /// All targets logically loaded; win dialog waits until haul FX finishes
+  /// plus [rocketLaunchDelay] after the last cargo release retracts.
   bool _pendingWin = false;
+
+  /// Beat between last capsule cargo arrival and rocket fly-off / clear dialog.
+  static const Duration rocketLaunchDelay = Duration(milliseconds: 400);
+
+  Timer? _winPresentationTimer;
 
   GameState? get state => _state;
 
@@ -135,8 +141,9 @@ class GameController extends ChangeNotifier {
   /// Jump arc briefly locks pours; crane haul does **not** lock the board.
   bool get isBoardLocked => isJumpAnimating;
 
-  /// Clear / launch dialog should wait for this.
-  bool get isAwaitingClearPresentation => _pendingWin;
+  /// Clear / launch dialog should wait for this (includes post-haul beat).
+  bool get isAwaitingClearPresentation =>
+      _pendingWin || _winPresentationTimer != null;
 
   Future<void> init() async {
     _maxUnlocked = await _progress.loadMaxUnlocked();
@@ -160,6 +167,7 @@ class GameController extends ChangeNotifier {
 
   void startLevel(int level) {
     _timer?.cancel();
+    _cancelWinPresentation();
     _resetFx();
     _pendingWin = false;
     _state = _generator.generate(level);
@@ -171,6 +179,7 @@ class GameController extends ChangeNotifier {
   @visibleForTesting
   void debugLoadState(GameState state) {
     _timer?.cancel();
+    _cancelWinPresentation();
     _resetFx();
     _pendingWin = false;
     _state = state;
@@ -328,6 +337,7 @@ class GameController extends ChangeNotifier {
     if (!current.undoAvailable || snap == null) return;
 
     // Abort in-flight / queued hauls — board snapshot is authoritative.
+    _cancelWinPresentation();
     _loadFx = null;
     _loadFxQueue.clear();
     _pendingWin = false;
@@ -358,12 +368,14 @@ class GameController extends ChangeNotifier {
   void disposeController() {
     _timer?.cancel();
     _rejectTimer?.cancel();
+    _cancelWinPresentation();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
     _rejectTimer?.cancel();
+    _cancelWinPresentation();
     unawaited(_sfx.dispose());
     super.dispose();
   }
@@ -428,15 +440,30 @@ class GameController extends ChangeNotifier {
     }
   }
 
+  void _cancelWinPresentation() {
+    _winPresentationTimer?.cancel();
+    _winPresentationTimer = null;
+  }
+
+  /// After the last haul retracts, wait [rocketLaunchDelay] then mark won
+  /// (rocket fly-off + clear dialog). Does not start the rocket during haul.
   void _finalizePendingWinIfReady() {
     if (!_pendingWin) return;
     if (_loadFx != null || _loadFxQueue.isNotEmpty) return;
-    final current = _state;
-    if (current == null) return;
-    _pendingWin = false;
-    _state = current.copyWith(outcome: LevelOutcome.won);
-    _timer?.cancel();
-    unawaited(onLevelCleared());
+    if (_winPresentationTimer != null) return;
+
+    _winPresentationTimer = Timer(rocketLaunchDelay, () {
+      _winPresentationTimer = null;
+      if (!_pendingWin) return;
+      if (_loadFx != null || _loadFxQueue.isNotEmpty) return;
+      final current = _state;
+      if (current == null) return;
+      _pendingWin = false;
+      _state = current.copyWith(outcome: LevelOutcome.won);
+      _timer?.cancel();
+      unawaited(onLevelCleared());
+      notifyListeners();
+    });
   }
 
   void _flushQueuedTap() {
@@ -459,6 +486,7 @@ class GameController extends ChangeNotifier {
     _queuedTap = null;
     _rejectTimer?.cancel();
     _rejectTargetIndex = null;
+    _cancelWinPresentation();
   }
 
   void _startTimer() {
