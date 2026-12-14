@@ -60,5 +60,14 @@ void main() {
       expect(cable.dx, closeTo(pin.dx, 1e-6));
       expect(cable.dy, lessThan(pin.dy));
     });
+
+    test('scaleForCapsuleWidth tracks tube size', () {
+      final small = CraneArt.scaleForCapsuleWidth(40);
+      final large = CraneArt.scaleForCapsuleWidth(72);
+      expect(large, greaterThan(small));
+      final scaled = CraneArt.placeholder.scaledBy(large);
+      expect(scaled.clawLogicalSize.width, greaterThan(56));
+      expect(scaled.clawGrabPivot, CraneArt.placeholder.clawGrabPivot);
+    });
   });
 }

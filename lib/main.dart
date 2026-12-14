@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'controllers/game_controller.dart';
+import 'ui/assets/character_art.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/theme.dart';
 
@@ -39,7 +40,35 @@ class MagicSortApp extends StatelessWidget {
       title: 'Magic Sort',
       debugShowCheckedModeBanner: false,
       theme: MagicSortTheme.dark,
-      home: const HomeScreen(),
+      home: const _CharacterArtBootstrap(child: HomeScreen()),
     );
   }
+}
+
+/// Precaches idle/smile PNGs under a [MaterialApp] context so the first
+/// play frame is not a colored glow disc while [Image.asset] decodes.
+class _CharacterArtBootstrap extends StatefulWidget {
+  const _CharacterArtBootstrap({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_CharacterArtBootstrap> createState() => _CharacterArtBootstrapState();
+}
+
+class _CharacterArtBootstrapState extends State<_CharacterArtBootstrap> {
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    for (final path in CharacterArt.allAssetPaths) {
+      precacheImage(AssetImage(path), context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

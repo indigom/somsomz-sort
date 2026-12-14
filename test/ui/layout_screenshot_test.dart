@@ -11,6 +11,7 @@ import 'package:magic_sort/game/models/capsule.dart';
 import 'package:magic_sort/game/models/character_type.dart';
 import 'package:magic_sort/game/models/game_state.dart';
 import 'package:magic_sort/game/progress/progress_store.dart';
+import 'package:magic_sort/ui/audio/sfx.dart';
 import 'package:magic_sort/ui/screens/game_screen.dart';
 import 'package:magic_sort/ui/theme.dart';
 import 'package:provider/provider.dart';
@@ -51,7 +52,10 @@ void main() {
     required GameState state,
     Size surface = const Size(390, 844),
   }) async {
-    final controller = GameController(progressStore: ProgressStore());
+    final controller = GameController(
+      progressStore: ProgressStore(),
+      sfx: Sfx.silent(),
+    );
     await controller.init();
     controller.debugLoadState(state);
 
@@ -100,29 +104,29 @@ void main() {
     );
   }, timeout: const Timeout(Duration(minutes: 1)));
 
-  testWidgets('layout-5 (level 1 → 3+2)', (tester) async {
+  testWidgets('layout-4-live (level 1 → 2+2)', (tester) async {
     final gen = LevelGenerator(random: Random(7));
-    expect(gen.capsuleCountForLevel(1), 5);
+    expect(gen.capsuleCountForLevel(1), 4);
     await capture(
       tester: tester,
-      name: 'layout-5',
+      name: 'layout-4-live',
       state: gen.generate(1),
     );
   }, timeout: const Timeout(Duration(minutes: 1)));
 
-  testWidgets('layout-6 (level 11 → 3+3)', (tester) async {
+  testWidgets('layout-5 (level 11 → 3+2)', (tester) async {
     final gen = LevelGenerator(random: Random(7));
-    expect(gen.capsuleCountForLevel(11), 6);
+    expect(gen.capsuleCountForLevel(11), 5);
     await capture(
       tester: tester,
-      name: 'layout-6',
+      name: 'layout-5',
       state: gen.generate(11),
     );
   }, timeout: const Timeout(Duration(minutes: 1)));
 
-  testWidgets('layout-max (level 100 → 6+5)', (tester) async {
+  testWidgets('layout-max (level 100 → 5+5)', (tester) async {
     final gen = LevelGenerator(random: Random(7));
-    expect(gen.capsuleCountForLevel(100), 11);
+    expect(gen.capsuleCountForLevel(100), 10);
     await capture(
       tester: tester,
       name: 'layout-max',
@@ -137,7 +141,7 @@ GameState _syntheticBoard({required int capsuleCount, required int level}) {
   final targetTypes = (capsuleCount - 2).clamp(1, types.length);
   for (var t = 0; t < targetTypes; t++) {
     capsules.add(
-      Capsule(characters: List.filled(Capsule.capacity, types[t])),
+      Capsule(characters: List.filled(4, types[t])),
     );
   }
   while (capsules.length < capsuleCount) {

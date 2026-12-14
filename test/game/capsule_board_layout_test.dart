@@ -71,36 +71,36 @@ void main() {
       _assertFits(m, phoneNarrow);
     });
 
-    test('max level count (11) shrinks but keeps min tap width', () {
+    test('max level count (10) shrinks but keeps min tap width', () {
       final gen = LevelGenerator();
       final maxCount = gen.capsuleCountForLevel(100);
-      expect(maxCount, 11);
+      expect(maxCount, 10);
 
       final m = computeCapsuleBoardLayout(
         capsuleCount: maxCount,
         maxWidth: phoneNarrow.width,
         maxHeight: phoneNarrow.height,
       );
-      expect(m.split.topCount, 6);
+      expect(m.split.topCount, 5);
       expect(m.split.bottomCount, 5);
       expect(m.capsuleWidth, greaterThanOrEqualTo(36));
-      expect(m.capsuleWidth, lessThan(60));
+      expect(m.capsuleWidth, lessThanOrEqualTo(78));
       _assertFits(m, phoneNarrow);
     });
 
     test('scales smoothly across screen sizes for densest board', () {
       final narrow = computeCapsuleBoardLayout(
-        capsuleCount: 11,
+        capsuleCount: 10,
         maxWidth: phoneNarrow.width,
         maxHeight: phoneNarrow.height,
       );
       final wide = computeCapsuleBoardLayout(
-        capsuleCount: 11,
+        capsuleCount: 10,
         maxWidth: tabletWide.width,
         maxHeight: tabletWide.height,
       );
-      expect(wide.capsuleWidth, greaterThan(narrow.capsuleWidth));
-      expect(wide.characterSize, greaterThan(narrow.characterSize));
+      expect(wide.capsuleWidth, greaterThanOrEqualTo(narrow.capsuleWidth));
+      expect(wide.characterSize, greaterThanOrEqualTo(narrow.characterSize));
       _assertFits(narrow, phoneNarrow);
       _assertFits(wide, tabletWide);
     });

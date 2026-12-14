@@ -1,14 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_sort/game/level_config.dart';
 import 'package:magic_sort/game/logic/game_engine.dart';
+import 'package:magic_sort/game/logic/group_sort_solver.dart';
 import 'package:magic_sort/game/logic/level_generator.dart';
-import 'package:magic_sort/game/models/capsule.dart';
 import 'package:magic_sort/game/models/character_type.dart';
 
 void main() {
   group('LevelGenerator', () {
     late LevelGenerator generator;
     const engine = GameEngine();
+    const solver = GroupSortSolver();
 
     setUp(() {
       generator = LevelGenerator(seed: 42);
@@ -40,21 +41,35 @@ void main() {
       final late = generator.generate(100);
       expect(late.activeTypes.length, CharacterType.maxTypes);
       expect(late.targetLoadCount, CharacterType.maxTypes);
-      expect(late.capsules.length, 8 + 3); // types + empties
+      expect(late.capsules.length, 8 + 2); // types + empties
     });
 
     test('capsule count grows with types and empties', () {
-      expect(generator.capsuleCountForLevel(1), 5); // 3+2
-      expect(generator.capsuleCountForLevel(20), 6); // 4+2
-      expect(generator.capsuleCountForLevel(50), 8); // 6+2
-      expect(generator.capsuleCountForLevel(80), 11); // 8+3
+      expect(generator.capsuleCountForLevel(1), 4); // 3+1
+      expect(generator.capsuleCountForLevel(20), 5); // 4+1
+      expect(generator.capsuleCountForLevel(50), 7); // 6+1
+      expect(generator.capsuleCountForLevel(80), 10); // 8+2
     });
 
-    test('each type has exactly 4 characters', () {
-      for (final level in [1, 25, 50, 100]) {
+    test('capacity bands: 4 / 5 / 6 / 7 by level', () {
+      expect(capsuleCapacityForLevel(1), 4);
+      expect(capsuleCapacityForLevel(24), 4);
+      expect(capsuleCapacityForLevel(25), 5);
+      expect(capsuleCapacityForLevel(49), 5);
+      expect(capsuleCapacityForLevel(50), 6);
+      expect(capsuleCapacityForLevel(74), 6);
+      expect(capsuleCapacityForLevel(75), 7);
+      expect(capsuleCapacityForLevel(100), 7);
+      expect(generator.capacityForLevel(30), 5);
+    });
+
+    test('each type has exactly capacity characters for the level', () {
+      for (final level in [1, 25, 50, 75, 100]) {
+        final cap = capsuleCapacityForLevel(level);
         final state = generator.generate(level);
         final counts = <CharacterType, int>{};
         for (final c in state.capsules) {
+          expect(c.capacity, cap, reason: 'level $level tube capacity');
           for (final ch in c.characters) {
             counts[ch] = (counts[ch] ?? 0) + 1;
           }
@@ -62,7 +77,7 @@ void main() {
         for (final entry in counts.entries) {
           expect(
             entry.value,
-            Capsule.capacity,
+            cap,
             reason: 'level $level ${entry.key.name}',
           );
         }
@@ -70,34 +85,17 @@ void main() {
     });
 
     test('levels are generated with empty helper capsules in the layout', () {
-      expect(generator.emptyCapsuleCountForLevel(1), 2);
-      expect(generator.emptyCapsuleCountForLevel(100), 3);
-      // Layout always includes helper slots; scramble may fill them.
+      expect(generator.emptyCapsuleCountForLevel(1), 1);
+      expect(generator.emptyCapsuleCountForLevel(50), 1);
+      expect(generator.emptyCapsuleCountForLevel(100), 2);
       final easy = generator.generate(1);
-      expect(easy.capsules.length, 3 + 2);
+      expect(easy.capsules.length, 3 + 1);
       final hard = generator.generate(100);
-      expect(hard.capsules.length, 8 + 3);
-      expect(generator.isPlayable(hard), isTrue);
+      expect(hard.capsules.length, 8 + 2);
       expect(hard.capsules.any((c) => c.isComplete), isFalse);
     });
 
-    test('sample of generated levels across 1–100 is playable', () {
-      final samples = <int>[
-        1, 5, 10, 11, 25, 26, 40, 41, 55, 56, 75, 76, 90, 100,
-      ];
-      for (final level in samples) {
-        final g = LevelGenerator(seed: level * 17);
-        final state = g.generate(level);
-        expect(
-          engine.hasLegalMoves(state.capsules),
-          isTrue,
-          reason: 'level $level should have a legal move',
-        );
-        expect(g.isPlayable(state), isTrue);
-      }
-    });
-
-    test('levels 1–100 never start with a completed capsule and stay solvable',
+    test('levels 1–100 never start complete, stay well-mixed, BFS-solvable',
         () {
       final g = LevelGenerator(seed: 42);
       for (var level = 1; level <= LevelConfig.totalLevels; level++) {
@@ -114,35 +112,61 @@ void main() {
           isTrue,
           reason: 'level $level should have a legal forward move',
         );
+        final cap = capsuleCapacityForLevel(level);
+        final mix = evaluateBoardMix(state.capsules);
         expect(
-          g.isPlayable(state),
+          mix.isWellMixed(capacity: cap),
           isTrue,
-          reason: 'level $level must remain playable (reverse-scramble)',
+          reason: 'level $level under-mixed: $mix',
         );
+        final minMoves = solver.minMoves(
+          state.capsules,
+          targetLoadCount: state.targetLoadCount,
+          maxStates: g.solverMaxStatesForTest(level),
+        );
+        expect(
+          minMoves,
+          isNotNull,
+          reason: 'level $level must be solvable under whole-run rules',
+        );
+        expect(minMoves!, greaterThan(0));
+        for (final move in engine.legalMoves(state.capsules)) {
+          expect(move.count, greaterThanOrEqualTo(1));
+          expect(move.count, lessThanOrEqualTo(cap));
+          // Whole-run: pour count equals source top run.
+          expect(
+            move.count,
+            state.capsules[move.from].topRunLength,
+          );
+        }
       }
-    });
+    }, timeout: const Timeout(Duration(minutes: 12)));
 
     test('generate(level) is deterministic for a fixed seed', () {
       final a = LevelGenerator(seed: 99).generate(37);
       final b = LevelGenerator(seed: 99).generate(37);
       expect(a.capsules, b.capsules);
       expect(a.timerSecondsTotal, b.timerSecondsTotal);
-      // Order-independent: generating another level first does not change L37.
       final g = LevelGenerator(seed: 99);
       g.generate(1);
       final c = g.generate(37);
       expect(c.capsules, a.capsules);
     });
 
-    test('timer scales fairly with level and stays positive', () {
+    test('timer is ~72% of prior full budget with a playable floor', () {
       final t1 = generator.timerSecondsForLevel(1);
       final t50 = generator.timerSecondsForLevel(50);
+      final t75 = generator.timerSecondsForLevel(75);
       final t100 = generator.timerSecondsForLevel(100);
-      expect(t1, greaterThanOrEqualTo(50));
+      expect(t1, greaterThanOrEqualTo(LevelGenerator.minTimerSeconds));
+      expect(t1, greaterThanOrEqualTo(36));
+      expect(t1, 40); // prior ~33–34s × 1.2 → round(full × 0.72)
       expect(t50, greaterThan(t1));
+      expect(t50, 156); // prior 130s × 1.2
+      expect(t75, 205); // prior 171s × 1.2
       expect(t100, greaterThan(t50));
-      // Cap sanity: under ~8 minutes even at L100.
-      expect(t100, lessThan(8 * 60));
+      expect(t100, 255); // round(full × 0.72); prior 212s × ~1.2
+      expect(t100, lessThan(5 * 60));
     });
 
     test('scramble depth increases into late bands', () {

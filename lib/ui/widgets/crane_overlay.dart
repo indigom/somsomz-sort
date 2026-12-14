@@ -1,74 +1,164 @@
 import 'package:flutter/material.dart';
 
 import '../../game/crane/crane_motion.dart';
-import '../../game/models/character_type.dart';
+import '../../game/models/capsule.dart';
+import '../assets/capsule_art.dart';
 import '../assets/crane_art.dart';
-import 'character_widget.dart';
+import 'capsule_widget.dart';
 
-/// Drives one claw grab-and-drop over the capsule board.
+/// Always-on gantry crane. When [haul] is null the claw rests at home; when
+/// set it plays one grab → hover above rocket → drop → return-to-home cycle.
 class CraneOverlay extends StatefulWidget {
   const CraneOverlay({
     super.key,
-    required this.sourceGrab,
-    required this.targetGrab,
-    required this.boardSize,
-    required this.cargoType,
-    required this.characterSize,
-    required this.onGrabbed,
-    required this.onRelease,
-    required this.onCompleted,
+    required this.fieldSize,
+    required this.capsuleWidth,
+    this.haul,
+    this.haulKey,
     this.art = CraneArt.placeholder,
   });
 
-  final Offset sourceGrab;
-  final Offset targetGrab;
-  final Size boardSize;
-  final CharacterType cargoType;
-  final double characterSize;
-  final VoidCallback onGrabbed;
-  final VoidCallback onRelease;
-  final VoidCallback onCompleted;
+  /// Full playfield size (board + rocket).
+  final Size fieldSize;
+
+  /// Used to scale claw tongs for the current board metrics.
+  final double capsuleWidth;
+
+  /// Active haul job, or null for idle park.
+  final CraneHaulJob? haul;
+
+  /// Stable identity for [haul]. Parent rebuilds often allocate a new
+  /// [CraneHaulJob]; only change this when a new haul should start.
+  final Object? haulKey;
+
   final CraneArt art;
 
   @override
   State<CraneOverlay> createState() => _CraneOverlayState();
 }
 
+/// One capsule haul from board lift point; drops from above the rocket hatch.
+class CraneHaulJob {
+  const CraneHaulJob({
+    required this.sourceGrab,
+    required this.targetGrab,
+    required this.capsule,
+    required this.capsuleWidth,
+    required this.capsuleHeight,
+    required this.characterSize,
+    required this.onGrabbed,
+    required this.onRelease,
+    required this.onCompleted,
+  });
+
+  final Offset sourceGrab;
+
+  /// Hatch / mid-body absorb point the free-falling capsule aims for.
+  final Offset targetGrab;
+  final Capsule capsule;
+  final double capsuleWidth;
+  final double capsuleHeight;
+  final double characterSize;
+  final VoidCallback onGrabbed;
+  final VoidCallback onRelease;
+  final VoidCallback onCompleted;
+}
+
 class _CraneOverlayState extends State<CraneOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late CraneArt _scaledArt;
+  CraneHaulJob? _activeHaul;
   bool _grabbed = false;
   bool _released = false;
   bool _completed = false;
 
+  Offset get _home => Offset(widget.fieldSize.width * 0.42, 0);
+  static const double _railY = 10.0;
+  static const double _retractedY = 28.0;
+
   @override
   void initState() {
     super.initState();
+    _scaledArt =
+        widget.art.scaledBy(CraneArt.scaleForCapsuleWidth(widget.capsuleWidth));
     _controller = AnimationController(
       vsync: this,
       duration: CraneTimeline.total,
     )
       ..addListener(_onTick)
       ..addStatusListener(_onStatus);
-    _controller.forward();
+    _syncHaul(widget.haul);
+  }
+
+  @override
+  void didUpdateWidget(covariant CraneOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.capsuleWidth != widget.capsuleWidth ||
+        oldWidget.art != widget.art) {
+      _scaledArt = widget.art
+          .scaledBy(CraneArt.scaleForCapsuleWidth(widget.capsuleWidth));
+    }
+    // Restart only when the haul *identity* changes — not when the parent
+    // rebuilds with a freshly allocated [CraneHaulJob] for the same FX.
+    if (oldWidget.haulKey != widget.haulKey) {
+      _syncHaul(widget.haul);
+    } else if (widget.haul != null && _activeHaul != null) {
+      // Freeze source grab from first frame; refresh hatch + callbacks.
+      final frozen = _activeHaul!;
+      final next = widget.haul!;
+      _activeHaul = CraneHaulJob(
+        sourceGrab: frozen.sourceGrab,
+        targetGrab: next.targetGrab,
+        capsule: frozen.capsule,
+        capsuleWidth: frozen.capsuleWidth,
+        capsuleHeight: frozen.capsuleHeight,
+        characterSize: frozen.characterSize,
+        onGrabbed: next.onGrabbed,
+        onRelease: next.onRelease,
+        onCompleted: next.onCompleted,
+      );
+    } else if (widget.haul == null) {
+      _activeHaul = null;
+    }
+  }
+
+  void _syncHaul(CraneHaulJob? haul) {
+    _activeHaul = haul;
+    _grabbed = false;
+    _released = false;
+    _completed = false;
+    _controller.stop();
+    _controller.reset();
+    if (haul != null) {
+      _controller.duration = CraneTimeline.total;
+      _controller.forward();
+    } else {
+      // Idle: stay at end pose (home / retracted).
+      _controller.value = 1.0;
+    }
   }
 
   void _onTick() {
+    final haul = _activeHaul;
+    if (haul == null) return;
     if (!_grabbed && _controller.value >= CraneTimeline.grabHideProgress) {
       _grabbed = true;
-      widget.onGrabbed();
+      haul.onGrabbed();
     }
     if (!_released &&
         _controller.value >= CraneTimeline.releaseCommitProgress) {
       _released = true;
-      widget.onRelease();
+      haul.onRelease();
     }
   }
 
   void _onStatus(AnimationStatus status) {
+    final haul = _activeHaul;
+    if (haul == null) return;
     if (status == AnimationStatus.completed && !_completed) {
       _completed = true;
-      widget.onCompleted();
+      haul.onCompleted();
     }
   }
 
@@ -83,21 +173,21 @@ class _CraneOverlayState extends State<CraneOverlay>
 
   @override
   Widget build(BuildContext context) {
-    final home = Offset(widget.boardSize.width * 0.5, 0);
-    final railY = 10.0;
-    final retractedY = 28.0;
-    final art = widget.art;
+    final art = _scaledArt;
+    final haul = _activeHaul;
+    final source = haul?.sourceGrab ?? Offset(_home.dx, _retractedY);
+    final target = haul?.targetGrab ?? Offset(_home.dx, _retractedY);
 
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
         final pose = sampleCranePose(
-          t: _controller.value,
-          sourceGrab: widget.sourceGrab,
-          targetGrab: widget.targetGrab,
-          home: home,
-          railY: railY,
-          retractedClawY: retractedY,
+          t: haul == null ? 1.0 : _controller.value,
+          sourceGrab: source,
+          targetGrab: target,
+          home: _home,
+          railY: _railY,
+          retractedClawY: _retractedY,
         );
 
         final clawAsset = art.clawAssetForOpen(pose.clawOpen);
@@ -111,8 +201,6 @@ class _CraneOverlayState extends State<CraneOverlay>
           normalized: art.clawCableAttach,
           logicalSize: art.clawLogicalSize,
         );
-        // pose.trolley is the cable attach on the gantry; pin the trolley
-        // image so [trolleyCableAttach] sits on that point.
         final trolleyOrigin = Offset(
           pose.trolley.dx -
               art.trolleyLogicalSize.width * art.trolleyCableAttach.dx,
@@ -121,18 +209,23 @@ class _CraneOverlayState extends State<CraneOverlay>
         );
         final trolleyCableWorld = pose.trolley;
 
+        final cargoScale = pose.cargoScale;
+        final cargoOpacity = pose.cargoOpacity;
+        final cargoW = (haul?.capsuleWidth ?? widget.capsuleWidth) * cargoScale;
+        final cargoH =
+            (haul?.capsuleHeight ?? widget.capsuleWidth * 3) * cargoScale;
+
         return IgnorePointer(
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              // Vector fallback (and cable line when no cable asset).
               Positioned.fill(
                 child: CustomPaint(
                   painter: CranePainter(
                     pose: pose,
-                    boardSize: widget.boardSize,
+                    boardSize: widget.fieldSize,
                     art: art,
-                    railY: railY,
+                    railY: _railY,
                     cableFrom: trolleyCableWorld,
                     cableTo: art.clawAssetForOpen(pose.clawOpen) != null
                         ? clawCableWorld
@@ -141,14 +234,17 @@ class _CraneOverlayState extends State<CraneOverlay>
                     drawTrolley: art.trolleyAsset == null,
                     drawClaw: clawAsset == null,
                     drawCable: art.cableAsset == null,
+                    clawSpreadScale: CraneArt.scaleForCapsuleWidth(
+                      widget.capsuleWidth,
+                    ),
                   ),
                 ),
               ),
               if (art.railAsset != null)
                 Positioned(
                   left: 0,
-                  top: railY - art.railLogicalSize.height / 2,
-                  width: widget.boardSize.width,
+                  top: _railY - art.railLogicalSize.height / 2,
+                  width: widget.fieldSize.width,
                   height: art.railLogicalSize.height,
                   child: Image.asset(
                     art.railAsset!,
@@ -178,7 +274,7 @@ class _CraneOverlayState extends State<CraneOverlay>
                   top: trolleyCableWorld.dy,
                   width: art.cableLogicalWidth,
                   height: (clawCableWorld.dy - trolleyCableWorld.dy)
-                      .clamp(0.0, widget.boardSize.height),
+                      .clamp(0.0, widget.fieldSize.height),
                   child: Image.asset(
                     art.cableAsset!,
                     fit: BoxFit.fill,
@@ -201,14 +297,24 @@ class _CraneOverlayState extends State<CraneOverlay>
                         const SizedBox.shrink(),
                   ),
                 ),
-              // Stop drawing cargo once game state owns it at the target.
-              if (pose.carrying && !_released)
+              if (haul != null && pose.showCargo)
                 Positioned(
-                  left: pose.claw.dx - widget.characterSize / 2,
-                  top: pose.claw.dy - widget.characterSize / 2,
-                  child: CharacterWidget(
-                    type: widget.cargoType,
-                    size: widget.characterSize,
+                  left: pose.cargo.dx - cargoW / 2,
+                  top: pose.cargo.dy - cargoH * 0.15,
+                  width: cargoW,
+                  height: cargoH,
+                  child: Opacity(
+                    opacity: cargoOpacity,
+                    child: CapsuleWidget(
+                      capsule: haul.capsule,
+                      selected: false,
+                      activated: true,
+                      width: cargoW,
+                      height: cargoH,
+                      characterSize: haul.characterSize * cargoScale,
+                      art: CapsuleArt.placeholder,
+                      onTap: () {},
+                    ),
                   ),
                 ),
             ],
@@ -233,6 +339,7 @@ class CranePainter extends CustomPainter {
     this.drawTrolley = true,
     this.drawClaw = true,
     this.drawCable = true,
+    this.clawSpreadScale = 1,
   });
 
   final CranePose pose;
@@ -245,6 +352,7 @@ class CranePainter extends CustomPainter {
   final bool drawTrolley;
   final bool drawClaw;
   final bool drawCable;
+  final double clawSpreadScale;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -263,7 +371,11 @@ class CranePainter extends CustomPainter {
     if (drawTrolley) {
       final t = pose.trolley;
       final trolley = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: t, width: 22, height: 12),
+        Rect.fromCenter(
+          center: t,
+          width: 22 * clawSpreadScale.clamp(0.8, 1.5),
+          height: 12 * clawSpreadScale.clamp(0.8, 1.5),
+        ),
         const Radius.circular(3),
       );
       canvas.drawRRect(trolley, Paint()..color = art.trolleyColor);
@@ -282,7 +394,7 @@ class CranePainter extends CustomPainter {
         cableTo,
         Paint()
           ..color = art.cableColor
-          ..strokeWidth = 2,
+          ..strokeWidth = 2 * clawSpreadScale.clamp(0.8, 1.4),
       );
     }
 
@@ -290,18 +402,23 @@ class CranePainter extends CustomPainter {
       final clawPaint = Paint()
         ..color = art.clawColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
+        ..strokeWidth = 3 * clawSpreadScale.clamp(0.8, 1.6)
         ..strokeCap = StrokeCap.round;
       final open = pose.clawOpen;
-      final spread = 6.0 + open * 10.0;
+      final spread = (6.0 + open * 10.0) * clawSpreadScale;
       final claw = pose.claw;
+      final tip = 10.0 * clawSpreadScale;
       final path = Path()
-        ..moveTo(claw.dx - spread, claw.dy + 10)
+        ..moveTo(claw.dx - spread, claw.dy + tip)
         ..quadraticBezierTo(claw.dx - 4, claw.dy + 2, claw.dx - 3, claw.dy - 2)
-        ..moveTo(claw.dx + spread, claw.dy + 10)
+        ..moveTo(claw.dx + spread, claw.dy + tip)
         ..quadraticBezierTo(claw.dx + 4, claw.dy + 2, claw.dx + 3, claw.dy - 2);
       canvas.drawPath(path, clawPaint);
-      canvas.drawCircle(claw, 3.2, Paint()..color = art.clawColor);
+      canvas.drawCircle(
+        claw,
+        3.2 * clawSpreadScale.clamp(0.8, 1.5),
+        Paint()..color = art.clawColor,
+      );
     }
   }
 
