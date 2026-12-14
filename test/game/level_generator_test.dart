@@ -153,25 +153,56 @@ void main() {
       expect(c.capsules, a.capsules);
     });
 
-    test('timer is ~72% of prior full budget with a playable floor', () {
+    test('timer is linear 90→250 with no band spikes', () {
       final t1 = generator.timerSecondsForLevel(1);
+      final t2 = generator.timerSecondsForLevel(2);
+      final t3 = generator.timerSecondsForLevel(3);
+      final t5 = generator.timerSecondsForLevel(5);
       final t10 = generator.timerSecondsForLevel(10);
-      final t30 = generator.timerSecondsForLevel(30);
+      final t25 = generator.timerSecondsForLevel(25);
+      final t26 = generator.timerSecondsForLevel(26);
       final t50 = generator.timerSecondsForLevel(50);
+      final t51 = generator.timerSecondsForLevel(51);
       final t75 = generator.timerSecondsForLevel(75);
+      final t76 = generator.timerSecondsForLevel(76);
       final t100 = generator.timerSecondsForLevel(100);
-      expect(t1, greaterThanOrEqualTo(LevelGenerator.minTimerSeconds));
-      expect(t1, greaterThanOrEqualTo(36));
-      expect(t1, 40); // prior ~33–34s × 1.2 → round(full × 0.72)
-      expect(t50, greaterThan(t1));
-      expect(t50, 156); // prior 130s × 1.2
-      expect(t75, 205); // prior 171s × 1.2
-      expect(t100, greaterThan(t50));
-      expect(t100, 255); // round(full × 0.72); prior 212s × ~1.2
-      expect(t100, lessThan(5 * 60));
-      // Silence unused locals from the older half-budget assertions.
-      expect(t10, greaterThan(0));
-      expect(t30, greaterThan(0));
+      final t101 = generator.timerSecondsForLevel(101);
+      final t150 = generator.timerSecondsForLevel(150);
+
+      expect(t1, LevelGenerator.timerStartSeconds);
+      expect(t1, 90);
+      expect(t100, LevelGenerator.timerEndSeconds);
+      expect(t100, 250);
+      expect(t2, 92);
+      expect(t3, 93);
+      expect(t5, 96);
+      expect(t10, 105);
+      expect(t25, 129);
+      expect(t26, 130);
+      expect(t50, 169);
+      expect(t51, 171);
+      expect(t75, 210);
+      expect(t76, 211);
+      // 101+ clamps onto L100 endpoint (totalLevels == 100).
+      expect(t101, 250);
+      expect(t150, 250);
+      expect(LevelGenerator.minTimerSeconds, 90);
+
+      // Monotonic non-decreasing; step size stays 1–2s (no capacity-band cliffs).
+      var prev = 0;
+      for (var level = 1; level <= LevelGenerator.totalLevels; level++) {
+        final t = generator.timerSecondsForLevel(level);
+        expect(t, greaterThanOrEqualTo(prev), reason: 'L$level timer dipped');
+        if (level > 1) {
+          final step = t - prev;
+          expect(step, inInclusiveRange(1, 2), reason: 'L$level step=$step');
+        }
+        prev = t;
+      }
+      // Capacity band edges must not jump harder than the linear step.
+      expect(t26 - t25, lessThanOrEqualTo(2));
+      expect(t51 - t50, lessThanOrEqualTo(2));
+      expect(t76 - t75, lessThanOrEqualTo(2));
     });
 
     test('scramble depth increases into late bands', () {

@@ -59,6 +59,10 @@ class _CharacterArtBootstrap extends StatefulWidget {
 class _CharacterArtBootstrapState extends State<_CharacterArtBootstrap> {
   bool _started = false;
 
+  /// Survives release tree-shaking so bumping [CharacterArt.rasterArtRevision]
+  /// (with new PNG bytes) moves main.dart.js / service-worker hashes.
+  final int _artPackRevision = CharacterArt.rasterArtRevision;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -70,5 +74,10 @@ class _CharacterArtBootstrapState extends State<_CharacterArtBootstrap> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    return KeyedSubtree(
+      key: ValueKey('character-art-pack-$_artPackRevision'),
+      child: widget.child,
+    );
+  }
 }

@@ -71,26 +71,27 @@ class LevelGenerator {
   /// Tube capacity for [level] — delegates to [capsuleCapacityForLevel].
   int capacityForLevel(int level) => capsuleCapacityForLevel(level);
 
-  /// Minimum timer so early levels stay playable after the budget trim.
-  ///
-  /// Was 30s under the 60% curve; scaled ×1.2 with the 72% budget → 36s.
-  static const int minTimerSeconds = 36;
+  /// Timer at level 1 on the linear 1…[totalLevels] curve.
+  static const int timerStartSeconds = 90;
 
-  /// Timer scales with types and scramble depth, then ~72% of that budget.
+  /// Timer at level [totalLevels] on the linear curve (also the cap for 101+).
+  static const int timerEndSeconds = 250;
+
+  /// Lowest timer on the playable curve (= [timerStartSeconds]).
+  static int get minTimerSeconds => timerStartSeconds;
+
+  /// Single timer curve: linear interpolate L1=[timerStartSeconds] →
+  /// L[totalLevels]=[timerEndSeconds], rounded to whole seconds.
   ///
-  /// Full curve ≈ L1 55s / L100 354s. Prior 60% trim ≈ L1 33s / L100 212s;
-  /// this stack multiplies that by 1.2 → `full × 0.72` ≈ L1 40s / L100 255s.
-  ///
-  /// Note: PR #3 halved the full budget; later #12/#14 superseded that with
-  /// the 60%→72% curve + floor kept above.
+  /// Independent of capacity / type / scramble bands so 25-level capacity
+  /// steps do not spike the clock. Levels outside 1…[totalLevels] clamp onto
+  /// the endpoints (101+ stays at [timerEndSeconds]).
   int timerSecondsForLevel(int level) {
-    final L = level.clamp(1, totalLevels);
-    final types = typeCountForLevel(L);
-    final full = 50 +
-        (types - 3) * 25 +
-        (L * 1.6).round() +
-        (scrambleMovesForLevel(L) / 4).round();
-    return max(minTimerSeconds, (full * 0.72).round());
+    final span = totalLevels - 1;
+    final index = level.clamp(1, totalLevels) - 1;
+    return (timerStartSeconds +
+            (timerEndSeconds - timerStartSeconds) * index / span)
+        .round();
   }
 
   /// How many reverse pours to scramble the solved board.

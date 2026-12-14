@@ -4,7 +4,7 @@ import '../../game/models/character_type.dart';
 
 /// Visual mapping for characters (idle + smile raster art).
 ///
-/// Hat-art mapping (source `char{N}-{idle,smile}.png`):
+/// Hat-art mapping (source `char{N}-{idle,smile}.png`, stronger-color v2):
 /// - aqua ← char2 mint-teal hat
 /// - coral ← char6 strawberry-pink hat
 /// - lime ← char5 strawberry-beige hat (green leaf accents)
@@ -15,7 +15,12 @@ import '../../game/models/character_type.dart';
 /// - mint ← char1 leopard-beige hat
 ///
 /// [primary]/[secondary] track hat colors so glow/markers stay distinguishable.
+///
+/// Bump [rasterArtRevision] whenever bundled PNG bytes change so web builds
+/// mint a new AssetManifest / service-worker hash and drop stale faces.
 class CharacterArt {
+  /// Raster pack revision (v2 = stronger-color hats).
+  static const int rasterArtRevision = 2;
   const CharacterArt({
     required this.emoji,
     required this.primary,
