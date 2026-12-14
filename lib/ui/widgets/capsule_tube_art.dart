@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../game/layout/capsule_chrome.dart';
+
+export '../../game/layout/capsule_chrome.dart' show CapsuleChromeInsets;
+
 /// Vertical 3-slice stretch for capsule raster art authored at ~4-slot height.
 ///
 /// Top and bottom chrome keep their proportions (based on [width]); the middle
@@ -16,17 +20,30 @@ class CapsuleTubeArt extends StatelessWidget {
   final double width;
   final double height;
 
-  /// Top rim / dome share of a reference 4-slot tube.
-  static const double _topFracOfWidth = 0.72;
+  /// Top rim / dome share of tube width (reference 4-slot art).
+  static const double topFracOfWidth = 0.72;
 
   /// Bottom heel share of tube width.
-  static const double _bottomFracOfWidth = 0.95;
+  static const double bottomFracOfWidth = 0.95;
+
+  /// Chrome reserved for dome/heel so character slots stay in the glass body.
+  static CapsuleChromeInsets chromeInsets({
+    required double width,
+    required double height,
+    bool forRasterArt = true,
+  }) =>
+      capsuleChromeInsets(
+        width: width,
+        height: height,
+        forRasterArt: forRasterArt,
+      );
 
   @override
   Widget build(BuildContext context) {
-    final topH = (width * _topFracOfWidth).clamp(12.0, height * 0.28);
-    final bottomH = (width * _bottomFracOfWidth).clamp(14.0, height * 0.32);
-    final midH = (height - topH - bottomH).clamp(4.0, height);
+    final insets = chromeInsets(width: width, height: height);
+    final topH = insets.top;
+    final bottomH = insets.bottom;
+    final midH = insets.contentHeight(height);
 
     return SizedBox(
       width: width,

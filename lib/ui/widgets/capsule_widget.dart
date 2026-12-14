@@ -51,8 +51,10 @@ class CapsuleWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final charSize = characterSize ?? (width * 0.62).clamp(18.0, 48.0);
     final padX = (width * 0.1).clamp(3.0, 6.0);
-    final padTop = (height * 0.05).clamp(4.0, 10.0);
-    final padBottom = (height * 0.04).clamp(4.0, 8.0);
+    // Thin outer pad only — slot chrome is handled via [CapsuleTubeArt.chromeInsets]
+    // so characters sit in the glass mid-band, not the dome/heel.
+    final padTop = (height * 0.02).clamp(2.0, 6.0);
+    final padBottom = (height * 0.02).clamp(2.0, 6.0);
     final topRadius = (width * 0.32).clamp(10.0, 18.0);
     final bottomRadius = (width * 0.5).clamp(14.0, 28.0);
 
@@ -132,57 +134,82 @@ class CapsuleWidget extends StatelessWidget {
                       : null,
         ),
         clipBehavior: Clip.hardEdge,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (asset != null)
-              Positioned.fill(
-                child: LayoutBuilder(
-                  builder: (context, artConstraints) => CapsuleTubeArt(
-                    asset: asset,
-                    width: artConstraints.maxWidth,
-                    height: artConstraints.maxHeight,
+        child: LayoutBuilder(
+          builder: (context, contentConstraints) {
+            final contentW = contentConstraints.maxWidth;
+            final contentH = contentConstraints.maxHeight;
+            final chrome = CapsuleTubeArt.chromeInsets(
+              width: contentW,
+              height: contentH,
+              forRasterArt: asset != null,
+            );
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (asset != null)
+                  Positioned.fill(
+                    child: CapsuleTubeArt(
+                      asset: asset,
+                      width: contentW,
+                      height: contentH,
+                    ),
+                  ),
+                // Character slots only in the mid glass band (not dome/heel).
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: chrome.top,
+                  bottom: chrome.bottom,
+                  child: LayoutBuilder(
+                    builder: (context, slotConstraints) {
+                      final slots = capsule.capacity.clamp(1, 12);
+                      final slotH = slotConstraints.maxHeight / slots;
+                      // Fill the slot: diameter follows slot height (width is only
+                      // a hard cap). Board [characterSize] is a soft floor.
+                      final rawChar = math.min(
+                        slotConstraints.maxWidth * 0.94,
+                        math.max(charSize * 0.9, slotH * 0.92),
+                      );
+                      final maxChar = math.max(8.0, slotH * 0.96);
+                      final fittedChar = rawChar.clamp(8.0, maxChar);
+                      // Mild sticky glue — strong overlap used to leave a large
+                      // empty dome gap on full monochrome tubes.
+                      final stickyOverlap = fittedChar * 0.12;
+                      final n = capsule.characters.length;
+                      final hideFrom = n - hideTopCount;
+
+                      return Stack(
+                        children: [
+                          for (var i = 0; i < n; i++)
+                            if (i < hideFrom)
+                              Positioned(
+                                left:
+                                    (slotConstraints.maxWidth - fittedChar) / 2,
+                                bottom: _stackBottom(
+                                  index: i,
+                                  slotH: slotH,
+                                  charSize: fittedChar,
+                                  stickyOverlap: stickyOverlap,
+                                ),
+                                child: CharacterWidget(
+                                  type: capsule.characters[i],
+                                  size: fittedChar,
+                                  lifted: selected && capsule.isInTopRun(i),
+                                  groupSelected: selected &&
+                                      capsule.isInTopRun(i) &&
+                                      topRun > 1,
+                                  sticky: capsule.sticksToAbove(i),
+                                  smiling: showActivated,
+                                ),
+                              ),
+                        ],
+                      );
+                    },
                   ),
                 ),
-              ),
-            LayoutBuilder(
-              builder: (context, slotConstraints) {
-                final slots = capsule.capacity.clamp(1, 12);
-                final slotH = slotConstraints.maxHeight / slots;
-                final fittedChar = math.min(charSize, slotH * 0.92);
-                // Overlap same-type neighbors so they look glued together.
-                final stickyOverlap = fittedChar * 0.28;
-                final n = capsule.characters.length;
-                final hideFrom = n - hideTopCount;
-
-                return Stack(
-                  children: [
-                    for (var i = 0; i < n; i++)
-                      if (i < hideFrom)
-                        Positioned(
-                          left: (slotConstraints.maxWidth - fittedChar) / 2,
-                          // Bottom-aligned stack; sticky pairs pull toward each other.
-                          bottom: _stackBottom(
-                            index: i,
-                            slotH: slotH,
-                            charSize: fittedChar,
-                            stickyOverlap: stickyOverlap,
-                          ),
-                          child: CharacterWidget(
-                            type: capsule.characters[i],
-                            size: fittedChar,
-                            lifted: selected && capsule.isInTopRun(i),
-                            groupSelected:
-                                selected && capsule.isInTopRun(i) && topRun > 1,
-                            sticky: capsule.sticksToAbove(i),
-                            smiling: showActivated,
-                          ),
-                        ),
-                  ],
-                );
-              },
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );

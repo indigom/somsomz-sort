@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show Offset, Size;
 
 import '../layout/capsule_board_layout.dart';
+import '../layout/capsule_chrome.dart';
 
 /// Animation phases for one claw grab-and-drop (~2.4s total).
 enum CranePhase {
@@ -360,14 +361,25 @@ List<CapsuleAnchor> computeCapsuleAnchors({
     final fill = (fillCounts != null && index < fillCounts.length)
         ? fillCounts[index].clamp(0, slots)
         : 1;
-    final padTop = (metrics.capsuleHeight * 0.05).clamp(4.0, 10.0);
-    final padBottom = (metrics.capsuleHeight * 0.04).clamp(4.0, 8.0);
-    final slotH = (metrics.capsuleHeight - padTop - padBottom) / slots;
+    // Match CapsuleWidget: thin outer pad + tube chrome mid-band slots.
+    final outerPad = (metrics.capsuleHeight * 0.02).clamp(2.0, 6.0);
+    final padX = (metrics.capsuleWidth * 0.1).clamp(3.0, 6.0);
+    final contentW = metrics.capsuleWidth - 2 * padX;
+    final contentH = metrics.capsuleHeight - 2 * outerPad;
+    // Board uses placeholder glass today; keep grab points on that band.
+    final chrome = capsuleChromeInsets(
+      width: contentW,
+      height: contentH,
+      forRasterArt: false,
+    );
+    final bandTop = top + outerPad + chrome.top;
+    final bandH = chrome.contentHeight(contentH);
+    final slotH = bandH / slots;
     // Top character sits in the highest occupied slot (from bottom).
     final occupiedFromTop = slots - fill;
     final grabY = fill <= 0
-        ? top + padTop + slotH * 0.5
-        : top + padTop + occupiedFromTop * slotH + slotH * 0.5;
+        ? bandTop + slotH * 0.5
+        : bandTop + occupiedFromTop * slotH + slotH * 0.5;
 
     final midX = left + size.width / 2;
     anchors.add(

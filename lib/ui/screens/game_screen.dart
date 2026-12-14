@@ -12,6 +12,7 @@ import '../assets/capsule_art.dart';
 import '../assets/crane_art.dart';
 import '../assets/rocket_art.dart';
 import '../theme.dart';
+import '../widgets/capsule_tube_art.dart';
 import '../widgets/capsule_widget.dart';
 import '../widgets/character_jump_overlay.dart';
 import '../widgets/crane_overlay.dart';
@@ -444,12 +445,20 @@ class _PlayfieldState extends State<_Playfield> {
   ) {
     final slots = capacity.clamp(1, 12);
     final fill = fillAfterMove.clamp(1, slots);
-    final padTop = (metrics.capsuleHeight * 0.05).clamp(4.0, 10.0);
-    final padBottom = (metrics.capsuleHeight * 0.04).clamp(4.0, 8.0);
-    final slotH = (metrics.capsuleHeight - padTop - padBottom) / slots;
+    final outerPad = (metrics.capsuleHeight * 0.02).clamp(2.0, 6.0);
+    final padX = (metrics.capsuleWidth * 0.1).clamp(3.0, 6.0);
+    final contentW = metrics.capsuleWidth - 2 * padX;
+    final contentH = metrics.capsuleHeight - 2 * outerPad;
+    final chrome = CapsuleTubeArt.chromeInsets(
+      width: contentW,
+      height: contentH,
+      forRasterArt: false,
+    );
+    final bandTop = anchor.origin.dy + outerPad + chrome.top;
+    final bandH = chrome.contentHeight(contentH);
+    final slotH = bandH / slots;
     final occupiedFromTop = slots - fill;
-    final grabY =
-        anchor.origin.dy + padTop + occupiedFromTop * slotH + slotH * 0.5;
+    final grabY = bandTop + occupiedFromTop * slotH + slotH * 0.5;
     return Offset(anchor.center.dx, grabY);
   }
 }
