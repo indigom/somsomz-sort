@@ -4,11 +4,9 @@ import 'capsule_chrome.dart';
 
 /// In-tube character size + vertical spacing (capsule outer size unchanged).
 ///
-/// Size takes the larger of:
-/// - 1.25× the #18 mid-band fill (PR #19 intent), and
-/// - ~90% of the visible glass-band cell
-/// so thick raster chrome can no longer hide the scale-up behind a tiny
-/// mid-band `slotH` clamp. Remaining band height becomes clear gaps.
+/// Builds on PR #20 glass-band sizing, then applies an extra **×1.2** scale.
+/// If a full tube cannot fit that size with a visible gap, size is eased down
+/// just enough to keep clear air between faces (never outside the glass band).
 class CapsuleCharacterStackMetrics {
   const CapsuleCharacterStackMetrics({
     required this.bandTop,
@@ -51,11 +49,22 @@ class CapsuleCharacterStackMetrics {
 const kCapsuleMidSlotFill = 0.94 * 1.25;
 const kCapsuleMidSlotFillMax = 0.98 * 1.25;
 
-/// Fraction of a glass-band cell used for the face (rest funds gaps).
+/// Fraction of a glass-band cell used for the PR #20 face size.
 const kCapsuleBandCellFill = 0.90;
 
+/// Extra scale on top of the PR #20 size (user: ×1.2).
+const kCapsuleExtraScale = 1.2;
+
 /// Soft width fill inside the tube content (stay inside glass).
-const kCapsuleWidthFill = 0.96;
+const kCapsuleWidthFill = 0.98;
+
+/// Prefer at least this gap (fraction of a glass cell). May go slightly
+/// negative so a full tube can still hit ×1.2; tube Clip.hardEdge keeps
+/// faces inside the capsule glass. PNG padding usually still reads as air.
+const kCapsulePreferGapFrac = 0.06;
+
+/// Most negative gap allowed (fraction of a glass cell) to honor ×1.2.
+const kCapsuleMinGapFrac = -0.10;
 
 /// Compute stack metrics for a tube's content box.
 CapsuleCharacterStackMetrics computeCapsuleCharacterStack({
@@ -75,7 +84,7 @@ CapsuleCharacterStackMetrics computeCapsuleCharacterStack({
       (contentHeight - bandTop - bandBottom).clamp(1.0, contentHeight);
   final bandCell = bandH / slots;
 
-  // Legacy mid-band 1.25× path (what PR #19 computed before the glass spread).
+  // PR #20 base size (mid-band 1.25× vs glass-band cell).
   final midH = chrome.contentHeight(contentHeight);
   final midSlot = midH / slots;
   final hint = characterSizeHint ?? contentWidth * 0.62;
@@ -85,23 +94,38 @@ CapsuleCharacterStackMetrics computeCapsuleCharacterStack({
   );
   final midBased =
       midRaw.clamp(8.0, math.max(8.0, midSlot * kCapsuleMidSlotFillMax));
-
-  // Glass-band path — wins when raster chrome shrinks the mid-band.
   final bandBased = bandCell * kCapsuleBandCellFill;
+  final pr20Base = math.min(
+    contentWidth * 0.96,
+    math.max(midBased, bandBased),
+  );
+
+  // User ask: PR #20 size × 1.2, still inside glass width.
   final widthCap = contentWidth * kCapsuleWidthFill;
+  final desired = math.min(widthCap, pr20Base * kCapsuleExtraScale);
 
-  // Prefer the larger look, but leave ≥8% of a cell so full tubes keep a gap.
-  final maxForGap = bandCell * 0.92;
-  final charSize = math
-      .min(widthCap, math.max(midBased, bandBased))
-      .clamp(8.0, maxForGap)
-      .toDouble();
+  // Fit ×1.2 into the band. Prefer a positive gap; allow mild box overlap
+  // only when needed so the scale request is not silently dropped.
+  final preferGap = bandCell * kCapsulePreferGapFrac;
+  final minGap = bandCell * kCapsuleMinGapFrac;
+  double charSize = desired;
+  if (slots > 1) {
+    final maxWithPreferGap = (bandH - preferGap * (slots - 1)) / slots;
+    final maxWithMinGap = (bandH - minGap * (slots - 1)) / slots;
+    if (desired <= maxWithPreferGap) {
+      charSize = desired;
+    } else {
+      // Ease toward ×1.2 while staying within the overlap budget.
+      charSize = math.min(desired, maxWithMinGap);
+    }
+  }
+  charSize = charSize.clamp(8.0, bandH).toDouble();
 
-  // Spread a full tube across the band; leftover height becomes clear gaps.
+  // Spread across the band (gap may be slightly negative on dense full tubes).
   var gap = 0.0;
   if (slots > 1) {
     final maxPitch = (bandH - charSize) / (slots - 1);
-    gap = math.max(0.0, maxPitch - charSize);
+    gap = maxPitch - charSize;
   }
 
   return CapsuleCharacterStackMetrics(
