@@ -153,9 +153,9 @@ CapsuleBoardMetrics computeCapsuleBoardLayout({
     }
   }
 
-  // Soft board hint (~1.2× prior 0.62w); CapsuleWidget still fits to slots.
+  // Soft board hint (~1.25× the #18 0.74w); CapsuleWidget still fits to slots.
   final characterSize =
-      (width * 0.74).clamp((width * 0.55).clamp(12.0, 20.0), 56.0);
+      (width * 0.925).clamp((width * 0.55).clamp(12.0, 20.0), 64.0);
 
   return CapsuleBoardMetrics(
     split: split,
