@@ -56,14 +56,13 @@ void main() {
       ..writeln('| 7 types (L56–75) | 3 | 2 |')
       ..writeln('| 8 types (L76–100) | 3 | 2 |')
       ..writeln()
-      ..writeln('## Timer (72% curve pack-scaled ×2.25 so L1 = 90s)')
+      ..writeln('## Timer (linear L1 90s → L100 250s)')
       ..writeln()
       ..writeln(
-        'Prior full budget ≈ L1 56s / L100 354s. PR #12/#13 used '
-        '`max(30, round(full × 0.6))` → L1 ≈ 34s / L100 ≈ 212s. '
-        'Then `max(36, round(full × 0.72))` → base L1 40s / L100 255s. '
-        'This stack enlarges that whole curve ×2.25 (90/40), floor 81s — '
-        'one curve, no L1-only override: L1 90 / L2 92 / … / L100 574.',
+        'Single curve: `round(90 + 160 × (L-1) / 99)` — independent of '
+        'capacity / type / scramble bands so 25-level capacity steps do not '
+        'spike the clock. L1 = 90, L100 = 250; levels 101+ clamp at 250. '
+        'Step size stays 1–2s across 1–100.',
       )
       ..writeln()
       ..writeln('## Capsule art')
@@ -167,9 +166,8 @@ void main() {
     buf
       ..writeln()
       ..writeln(
-        'Min-moves rose sharply (e.g. L1 3→10, L50 6→31). Timer is the 72% '
-        'curve pack-scaled ×2.25 (L1 90s, floor 81s) so samples stay well '
-        'above 4s per optimal move.',
+        'Min-moves rose sharply (e.g. L1 3→10, L50 6→31). Timer is linear '
+        '90→250s so early samples stay well above 4s per optimal move.',
       )
       ..writeln()
       ..writeln('## Flicker fix (complete → crane haul)')

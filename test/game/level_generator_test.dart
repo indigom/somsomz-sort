@@ -153,7 +153,7 @@ void main() {
       expect(c.capsules, a.capsules);
     });
 
-    test('timer pack-scales the 72% curve so L1 is 90s with no cliff', () {
+    test('timer is linear 90→250 with no band spikes', () {
       final t1 = generator.timerSecondsForLevel(1);
       final t2 = generator.timerSecondsForLevel(2);
       final t3 = generator.timerSecondsForLevel(3);
@@ -162,40 +162,47 @@ void main() {
       final t25 = generator.timerSecondsForLevel(25);
       final t26 = generator.timerSecondsForLevel(26);
       final t50 = generator.timerSecondsForLevel(50);
+      final t51 = generator.timerSecondsForLevel(51);
       final t75 = generator.timerSecondsForLevel(75);
+      final t76 = generator.timerSecondsForLevel(76);
       final t100 = generator.timerSecondsForLevel(100);
+      final t101 = generator.timerSecondsForLevel(101);
+      final t150 = generator.timerSecondsForLevel(150);
 
-      // Single curve: base(L1)=40 → ×2.25 pack scale; no L1-only override.
-      expect(
-        generator.timerSecondsForLevel(1) / LevelGenerator.timerPackScale,
-        LevelGenerator.baseLevelOneSeconds,
-      );
-      expect(LevelGenerator.baseLevelOneSeconds, 40);
-      expect(LevelGenerator.timerPackScale, 2.25);
-      expect(t1, LevelGenerator.timerPackTargetSeconds);
+      expect(t1, LevelGenerator.timerStartSeconds);
       expect(t1, 90);
+      expect(t100, LevelGenerator.timerEndSeconds);
+      expect(t100, 250);
       expect(t2, 92);
-      expect(t3, 95);
-      expect(t5, 101);
-      expect(t10, 113);
-      expect(t25, 198);
-      expect(t26, 245);
-      expect(t50, 351);
-      expect(t75, 461);
-      expect(t100, 574);
-      expect(t2, greaterThan(t1));
-      expect(t100, greaterThan(t50));
-      expect(t26, greaterThan(t25)); // capacity band step still rises
-      expect(LevelGenerator.minTimerSeconds, 81); // 36 × 2.25
+      expect(t3, 93);
+      expect(t5, 96);
+      expect(t10, 105);
+      expect(t25, 129);
+      expect(t26, 130);
+      expect(t50, 169);
+      expect(t51, 171);
+      expect(t75, 210);
+      expect(t76, 211);
+      // 101+ clamps onto L100 endpoint (totalLevels == 100).
+      expect(t101, 250);
+      expect(t150, 250);
+      expect(LevelGenerator.minTimerSeconds, 90);
 
-      // Monotonic non-decreasing across 1–100 (no L1→L2 cliff / inversions).
+      // Monotonic non-decreasing; step size stays 1–2s (no capacity-band cliffs).
       var prev = 0;
       for (var level = 1; level <= LevelGenerator.totalLevels; level++) {
         final t = generator.timerSecondsForLevel(level);
         expect(t, greaterThanOrEqualTo(prev), reason: 'L$level timer dipped');
-        expect(t, greaterThanOrEqualTo(LevelGenerator.minTimerSeconds));
+        if (level > 1) {
+          final step = t - prev;
+          expect(step, inInclusiveRange(1, 2), reason: 'L$level step=$step');
+        }
         prev = t;
       }
+      // Capacity band edges must not jump harder than the linear step.
+      expect(t26 - t25, lessThanOrEqualTo(2));
+      expect(t51 - t50, lessThanOrEqualTo(2));
+      expect(t76 - t75, lessThanOrEqualTo(2));
     });
 
     test('scramble depth increases into late bands', () {
