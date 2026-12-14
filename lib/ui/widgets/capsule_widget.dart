@@ -134,6 +134,8 @@ class CapsuleWidget extends StatelessWidget {
                         ]
                       : null,
         ),
+        // Soft edges of oversized faces may paint into the dome/heel chrome;
+        // hard-clip only at the rounded tube so neighbors aren't truncated.
         clipBehavior: Clip.hardEdge,
         child: LayoutBuilder(
           builder: (context, contentConstraints) {
@@ -156,6 +158,7 @@ class CapsuleWidget extends StatelessWidget {
                   );
             return Stack(
               fit: StackFit.expand,
+              clipBehavior: Clip.none,
               children: [
                 if (asset != null)
                   Positioned.fill(
@@ -175,21 +178,25 @@ class CapsuleWidget extends StatelessWidget {
                     builder: (context, slotConstraints) {
                       final slots = capsule.capacity.clamp(1, 12);
                       final slotH = slotConstraints.maxHeight / slots;
-                      // ~1.2× the previous fill (0.78/0.84 → 0.94/0.98) while
-                      // staying inside the chrome mid-band from #15/#16.
+                      // 1.25× the #18 fill (0.94 / max 0.98 → 1.175 / 1.225).
+                      // Height may exceed one slot (mild neighbor overlap); width
+                      // stays ≤ mid-band so faces don't poke out of the tube.
+                      const slotFill = 0.94 * 1.25;
+                      const slotFillMax = 0.98 * 1.25;
                       final rawChar = math.min(
                         slotConstraints.maxWidth * 0.98,
-                        math.max(charSize * 0.94, slotH * 0.94),
+                        math.max(charSize * slotFill, slotH * slotFill),
                       );
-                      final maxChar = math.max(8.0, slotH * 0.98);
+                      final maxChar = math.max(8.0, slotH * slotFillMax);
                       final fittedChar = rawChar.clamp(8.0, maxChar);
                       // Mild sticky glue — keep pull small so stacks don't
-                      // sag into the heel on tall capacities.
-                      final stickyOverlap = fittedChar * 0.04;
+                      // sag into the heel on tall capacities / dense boards.
+                      final stickyOverlap = fittedChar * 0.03;
                       final n = capsule.characters.length;
                       final hideFrom = n - hideTopCount;
 
                       return Stack(
+                        clipBehavior: Clip.none,
                         children: [
                           for (var i = 0; i < n; i++)
                             if (i < hideFrom)
