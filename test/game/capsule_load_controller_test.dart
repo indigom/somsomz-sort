@@ -94,6 +94,83 @@ void main() {
     expect(controller.state!.isWon, isTrue);
   });
 
+  test('selection works during celebrate, haul, and jump lock', () {
+    controller.debugLoadState(
+      GameState(
+        level: 1,
+        capsules: const [
+          Capsule(
+            characters: [
+              CharacterType.aqua,
+              CharacterType.aqua,
+              CharacterType.aqua,
+              CharacterType.aqua,
+            ],
+          ),
+          Capsule(
+            characters: [
+              CharacterType.coral,
+              CharacterType.coral,
+              CharacterType.lime,
+            ],
+          ),
+          Capsule(characters: [CharacterType.coral]),
+          Capsule(characters: [CharacterType.mint]),
+          Capsule(),
+        ],
+        timerSecondsRemaining: 90,
+        timerSecondsTotal: 90,
+        loadedCount: 0,
+        targetLoadCount: 3,
+        undoAvailable: true,
+      ),
+    );
+
+    // Any pour enqueues the already-complete aqua for load FX.
+    controller.tapCapsule(2);
+    controller.tapCapsule(4);
+    controller.completeCharacterJump();
+    expect(controller.loadFx!.index, 0);
+    expect(controller.loadFx!.phase, CapsuleLoadPhase.celebrate);
+
+    // During celebrate: select another capsule.
+    controller.tapCapsule(1);
+    expect(controller.state!.selectedIndex, 1);
+
+    controller.beginLoadFxHaul();
+    expect(controller.isCraneHauling, isTrue);
+    // During haul (claw moving to pick up): selection still works.
+    controller.tapCapsule(1); // deselect
+    controller.tapCapsule(3);
+    expect(controller.state!.selectedIndex, 3);
+
+    // Jump lock: selection still applies immediately (pours stay queued).
+    // Extra empty helper keeps the board from dead-ending mid-jump.
+    controller.debugLoadState(
+      GameState(
+        level: 1,
+        capsules: const [
+          Capsule(characters: [CharacterType.coral, CharacterType.lime]),
+          Capsule(),
+          Capsule(characters: [CharacterType.mint]),
+          Capsule(),
+        ],
+        timerSecondsRemaining: 90,
+        timerSecondsTotal: 90,
+        loadedCount: 0,
+        targetLoadCount: 3,
+        undoAvailable: true,
+      ),
+    );
+    controller.tapCapsule(0);
+    controller.tapCapsule(1); // lime → empty → jump lock
+    expect(controller.isJumpAnimating, isTrue);
+    expect(controller.state!.isPlaying, isTrue);
+    controller.tapCapsule(2); // select mint while locked
+    expect(controller.state!.selectedIndex, 2);
+    controller.completeCharacterJump();
+  });
+
   test('input stays open during haul; undo aborts FX', () {
     controller.debugLoadState(
       GameState(
