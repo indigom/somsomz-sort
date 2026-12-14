@@ -97,8 +97,8 @@ void main() {
     await saveFrame(tester, idleKey, 'rocket-front-idle');
 
     final launchKey = GlobalKey();
-    // Start grounded, then flip launching so AnimatedSlide eases upward
-    // (first-frame launching:true parks the rocket off-screen).
+    // Start grounded, then flip launching so the exit flight eases upward
+    // (first-frame launching:true would already be mid-flight).
     await tester.pumpWidget(
       MaterialApp(
         theme: MagicSortTheme.dark,

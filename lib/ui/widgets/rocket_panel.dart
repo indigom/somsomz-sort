@@ -111,11 +111,10 @@ class RocketPanel extends StatelessWidget {
                     ),
                     Align(
                       alignment: Alignment.bottomCenter,
-                      child: AnimatedSlide(
-                        duration: const Duration(milliseconds: 1100),
-                        curve: Curves.easeIn,
-                        offset:
-                            launching ? const Offset(0, -2.4) : Offset.zero,
+                      child: _ExitingRocket(
+                        launching: launching,
+                        panelHeight: h,
+                        rocketHeight: face.height,
                         child: _FrontRocket(
                           width: face.width,
                           height: face.height,
@@ -131,6 +130,84 @@ class RocketPanel extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One-shot fly-off: rises past the panel top and stays gone.
+///
+/// Does not reverse when [launching] stays true (or while held off-screen).
+/// When [launching] flips false (next level / replay), snaps back to the pad
+/// with no downward return flight.
+class _ExitingRocket extends StatefulWidget {
+  const _ExitingRocket({
+    required this.launching,
+    required this.panelHeight,
+    required this.rocketHeight,
+    required this.child,
+  });
+
+  final bool launching;
+  final double panelHeight;
+  final double rocketHeight;
+  final Widget child;
+
+  @override
+  State<_ExitingRocket> createState() => _ExitingRocketState();
+}
+
+class _ExitingRocketState extends State<_ExitingRocket>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _flight = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.launching) {
+      _flight.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _ExitingRocket oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.launching) {
+      if (_flight.isDismissed ||
+          (_flight.status == AnimationStatus.dismissed)) {
+        _flight.forward();
+      } else if (!_flight.isAnimating && !_flight.isCompleted) {
+        _flight.forward();
+      }
+      // If already completed / forwarding, keep climbing or stay off-screen.
+    } else if (!widget.launching && _flight.value != 0) {
+      // Next level: appear on the pad immediately (no reverse slide).
+      _flight.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _flight.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Travel far enough that the whole face clears the panel top.
+    final travel = widget.panelHeight + widget.rocketHeight + 24;
+    return AnimatedBuilder(
+      animation: _flight,
+      builder: (context, child) {
+        final t = Curves.easeIn.transform(_flight.value);
+        return Transform.translate(
+          offset: Offset(0, -travel * t),
+          child: child,
+        );
+      },
+      child: widget.child,
     );
   }
 }

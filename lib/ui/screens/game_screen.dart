@@ -400,7 +400,10 @@ class _PlayfieldState extends State<_Playfield> {
                   loadedCount: state.loadedCount,
                   targetCount: state.targetLoadCount,
                   villainProgress: state.villainProgress,
-                  launching: state.isWon,
+                  // Fly off once the last capsule is logically loaded
+                  // (pending win) and keep rising through the clear dialog.
+                  launching:
+                      state.isWon || controller.isAwaitingClearPresentation,
                   art: RocketArt.bundled,
                 ),
               ],
