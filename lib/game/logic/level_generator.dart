@@ -71,12 +71,15 @@ class LevelGenerator {
   /// Tube capacity for [level] — delegates to [capsuleCapacityForLevel].
   int capacityForLevel(int level) => capsuleCapacityForLevel(level);
 
-  /// Minimum timer so early levels stay playable after the 60% trim.
-  static const int minTimerSeconds = 30;
-
-  /// Timer scales with types and scramble depth, then ~60% of that budget.
+  /// Minimum timer so early levels stay playable after the budget trim.
   ///
-  /// Prior full curve ≈ L1 56s / L100 354s; after trim ≈ L1 34s / L100 212s.
+  /// Was 30s under the 60% curve; scaled ×1.2 with the 72% budget → 36s.
+  static const int minTimerSeconds = 36;
+
+  /// Timer scales with types and scramble depth, then ~72% of that budget.
+  ///
+  /// Full curve ≈ L1 55s / L100 354s. Prior 60% trim ≈ L1 33s / L100 212s;
+  /// this stack multiplies that by 1.2 → `full × 0.72` ≈ L1 40s / L100 255s.
   int timerSecondsForLevel(int level) {
     final L = level.clamp(1, totalLevels);
     final types = typeCountForLevel(L);
@@ -84,7 +87,7 @@ class LevelGenerator {
         (types - 3) * 25 +
         (L * 1.6).round() +
         (scrambleMovesForLevel(L) / 4).round();
-    return max(minTimerSeconds, (full * 0.6).round());
+    return max(minTimerSeconds, (full * 0.72).round());
   }
 
   /// How many reverse pours to scramble the solved board.

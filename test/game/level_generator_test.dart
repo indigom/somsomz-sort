@@ -153,16 +153,19 @@ void main() {
       expect(c.capsules, a.capsules);
     });
 
-    test('timer is ~60% of prior full budget with a playable floor', () {
+    test('timer is ~72% of prior full budget with a playable floor', () {
       final t1 = generator.timerSecondsForLevel(1);
       final t50 = generator.timerSecondsForLevel(50);
+      final t75 = generator.timerSecondsForLevel(75);
       final t100 = generator.timerSecondsForLevel(100);
       expect(t1, greaterThanOrEqualTo(LevelGenerator.minTimerSeconds));
-      expect(t1, greaterThanOrEqualTo(30));
-      expect(t1, lessThan(50)); // trimmed from prior ~56s
+      expect(t1, greaterThanOrEqualTo(36));
+      expect(t1, 40); // prior ~33–34s × 1.2 → round(full × 0.72)
       expect(t50, greaterThan(t1));
+      expect(t50, 156); // prior 130s × 1.2
+      expect(t75, 205); // prior 171s × 1.2
       expect(t100, greaterThan(t50));
-      expect(t100, closeTo(212, 8)); // prior ~354 × 0.6
+      expect(t100, 255); // round(full × 0.72); prior 212s × ~1.2
       expect(t100, lessThan(5 * 60));
     });
 
