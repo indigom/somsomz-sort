@@ -153,9 +153,9 @@ CapsuleBoardMetrics computeCapsuleBoardLayout({
     }
   }
 
-  // Floor tracks width so dense/narrow tubes don't force oversized chars.
+  // Soft board hint (~1.2× prior 0.62w); CapsuleWidget still fits to slots.
   final characterSize =
-      (width * 0.62).clamp((width * 0.48).clamp(12.0, 18.0), 48.0);
+      (width * 0.74).clamp((width * 0.55).clamp(12.0, 20.0), 56.0);
 
   return CapsuleBoardMetrics(
     split: split,

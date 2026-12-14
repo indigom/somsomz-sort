@@ -5,6 +5,11 @@ import '../assets/character_art.dart';
 import '../theme.dart';
 
 /// Character face — raster art when bundled, emoji placeholder otherwise.
+///
+/// Raster faces are drawn at the given [size] with only a soft drop shadow
+/// (no solid color chip behind the PNG). Callers should precache
+/// [CharacterArt.allAssetPaths] at startup so the first frame is not a glow
+/// disc while [Image.asset] decodes.
 class CharacterWidget extends StatelessWidget {
   const CharacterWidget({
     super.key,
@@ -38,44 +43,38 @@ class CharacterWidget extends StatelessWidget {
     final highlight = lifted || groupSelected;
     final Widget child;
     if (asset != null) {
-      // Full raster face — soft glow only, no colored circle behind the PNG.
       child = SizedBox(
         width: size,
         height: size,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: art.primary.withValues(
-                  alpha: smiling ? 0.55 : (highlight ? 0.5 : 0.28),
-                ),
-                blurRadius: smiling ? 12 : (highlight ? 10 : 5),
-                offset: const Offset(0, 2),
-              ),
-              if (sticky)
-                BoxShadow(
-                  color: art.primary.withValues(alpha: 0.45),
-                  blurRadius: 2,
-                  offset: Offset(0, -size * 0.1),
-                  spreadRadius: 0.5,
-                ),
-              if (highlight)
-                BoxShadow(
-                  color: MagicSortTheme.accent.withValues(alpha: 0.45),
-                  blurRadius: 8,
-                  spreadRadius: 0.5,
-                ),
-            ],
-          ),
-          child: Image.asset(
-            asset,
-            width: size,
-            height: size,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.medium,
-            errorBuilder: (context, error, stackTrace) =>
-                _PlaceholderFace(art: art, glyph: glyph, size: size, highlight: highlight, sticky: sticky, smiling: smiling),
+        child: Image.asset(
+          asset,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          gaplessPlayback: true,
+          frameBuilder: (context, imageChild, frame, sync) {
+            // Avoid a colored glow disc while the PNG is still decoding —
+            // that read as "placeholder chips" during play / web loads.
+            if (frame == null && !sync) {
+              return SizedBox(width: size, height: size);
+            }
+            return _RasterFace(
+              size: size,
+              art: art,
+              highlight: highlight,
+              sticky: sticky,
+              smiling: smiling,
+              child: imageChild,
+            );
+          },
+          errorBuilder: (context, error, stackTrace) => _PlaceholderFace(
+            art: art,
+            glyph: glyph,
+            size: size,
+            highlight: highlight,
+            sticky: sticky,
+            smiling: smiling,
           ),
         ),
       );
@@ -104,6 +103,52 @@ class CharacterWidget extends StatelessWidget {
     }
 
     return _SmileBounce(size: size, child: child);
+  }
+}
+
+class _RasterFace extends StatelessWidget {
+  const _RasterFace({
+    required this.size,
+    required this.art,
+    required this.highlight,
+    required this.sticky,
+    required this.smiling,
+    required this.child,
+  });
+
+  final double size;
+  final CharacterArt art;
+  final bool highlight;
+  final bool sticky;
+  final bool smiling;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: smiling ? 0.35 : 0.22),
+            blurRadius: smiling ? 8 : 5,
+            offset: const Offset(0, 2),
+          ),
+          if (sticky)
+            BoxShadow(
+              color: art.primary.withValues(alpha: 0.35),
+              blurRadius: 2,
+              offset: Offset(0, -size * 0.08),
+            ),
+          if (highlight)
+            BoxShadow(
+              color: MagicSortTheme.accent.withValues(alpha: 0.4),
+              blurRadius: 7,
+              spreadRadius: 0.4,
+            ),
+        ],
+      ),
+      child: child,
+    );
   }
 }
 

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/game_controller.dart';
+import '../../game/models/character_type.dart';
 import '../theme.dart';
+import '../widgets/character_widget.dart';
 import '../widgets/space_background.dart';
 import 'level_select_screen.dart';
 
@@ -21,8 +23,17 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               children: [
                 const Spacer(flex: 2),
-                const Text('🛸', style: TextStyle(fontSize: 64)),
-                const SizedBox(height: 12),
+                // Show bundled hat art immediately (not the old emoji chip look).
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final type in CharacterType.values)
+                      CharacterWidget(type: type, size: 44),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 const Text(
                   'Magic Sort',
                   style: TextStyle(

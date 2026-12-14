@@ -175,17 +175,17 @@ class CapsuleWidget extends StatelessWidget {
                     builder: (context, slotConstraints) {
                       final slots = capsule.capacity.clamp(1, 12);
                       final slotH = slotConstraints.maxHeight / slots;
-                      // Sit inside the slot with air — dense 6–7 stacks used
-                      // to kiss the rounded dome/heel.
+                      // ~1.2× the previous fill (0.78/0.84 → 0.94/0.98) while
+                      // staying inside the chrome mid-band from #15/#16.
                       final rawChar = math.min(
-                        slotConstraints.maxWidth * 0.84,
-                        math.max(charSize * 0.78, slotH * 0.78),
+                        slotConstraints.maxWidth * 0.98,
+                        math.max(charSize * 0.94, slotH * 0.94),
                       );
-                      final maxChar = math.max(8.0, slotH * 0.84);
+                      final maxChar = math.max(8.0, slotH * 0.98);
                       final fittedChar = rawChar.clamp(8.0, maxChar);
                       // Mild sticky glue — keep pull small so stacks don't
                       // sag into the heel on tall capacities.
-                      final stickyOverlap = fittedChar * 0.05;
+                      final stickyOverlap = fittedChar * 0.04;
                       final n = capsule.characters.length;
                       final hideFrom = n - hideTopCount;
 

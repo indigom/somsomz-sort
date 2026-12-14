@@ -125,6 +125,16 @@ class CharacterArt {
     ),
   };
 
+  /// All idle + smile asset paths (for startup precache).
+  static List<String> get allAssetPaths {
+    final out = <String>[];
+    for (final art in catalog.values) {
+      if (art.assetPath != null) out.add(art.assetPath!);
+      if (art.smileAssetPath != null) out.add(art.smileAssetPath!);
+    }
+    return out;
+  }
+
   /// Suggested on-disk names (matches bundled raster layout).
   static String suggestedIdlePath(CharacterType type) =>
       'assets/characters/${type.name}.png';
