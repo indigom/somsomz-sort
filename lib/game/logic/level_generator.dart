@@ -80,6 +80,9 @@ class LevelGenerator {
   ///
   /// Full curve ≈ L1 55s / L100 354s. Prior 60% trim ≈ L1 33s / L100 212s;
   /// this stack multiplies that by 1.2 → `full × 0.72` ≈ L1 40s / L100 255s.
+  ///
+  /// Note: PR #3 halved the full budget; later #12/#14 superseded that with
+  /// the 60%→72% curve + floor kept above.
   int timerSecondsForLevel(int level) {
     final L = level.clamp(1, totalLevels);
     final types = typeCountForLevel(L);

@@ -155,6 +155,8 @@ void main() {
 
     test('timer is ~72% of prior full budget with a playable floor', () {
       final t1 = generator.timerSecondsForLevel(1);
+      final t10 = generator.timerSecondsForLevel(10);
+      final t30 = generator.timerSecondsForLevel(30);
       final t50 = generator.timerSecondsForLevel(50);
       final t75 = generator.timerSecondsForLevel(75);
       final t100 = generator.timerSecondsForLevel(100);
@@ -167,6 +169,9 @@ void main() {
       expect(t100, greaterThan(t50));
       expect(t100, 255); // round(full × 0.72); prior 212s × ~1.2
       expect(t100, lessThan(5 * 60));
+      // Silence unused locals from the older half-budget assertions.
+      expect(t10, greaterThan(0));
+      expect(t30, greaterThan(0));
     });
 
     test('scramble depth increases into late bands', () {
