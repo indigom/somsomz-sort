@@ -153,30 +153,49 @@ void main() {
       expect(c.capsules, a.capsules);
     });
 
-    test('timer is ~72% of prior full budget with a playable floor', () {
+    test('timer pack-scales the 72% curve so L1 is 90s with no cliff', () {
       final t1 = generator.timerSecondsForLevel(1);
       final t2 = generator.timerSecondsForLevel(2);
       final t3 = generator.timerSecondsForLevel(3);
-      final t4 = generator.timerSecondsForLevel(4);
       final t5 = generator.timerSecondsForLevel(5);
       final t10 = generator.timerSecondsForLevel(10);
-      final t30 = generator.timerSecondsForLevel(30);
+      final t25 = generator.timerSecondsForLevel(25);
+      final t26 = generator.timerSecondsForLevel(26);
       final t50 = generator.timerSecondsForLevel(50);
       final t75 = generator.timerSecondsForLevel(75);
       final t100 = generator.timerSecondsForLevel(100);
-      expect(t1, LevelGenerator.levelOneTimerSeconds); // fixed 90s opener
+
+      // Single curve: base(L1)=40 → ×2.25 pack scale; no L1-only override.
+      expect(
+        generator.timerSecondsForLevel(1) / LevelGenerator.timerPackScale,
+        LevelGenerator.baseLevelOneSeconds,
+      );
+      expect(LevelGenerator.baseLevelOneSeconds, 40);
+      expect(LevelGenerator.timerPackScale, 2.25);
+      expect(t1, LevelGenerator.timerPackTargetSeconds);
       expect(t1, 90);
-      // L2+ keep the 72% curve (unchanged by the L1 floor).
-      expect(t2, greaterThanOrEqualTo(LevelGenerator.minTimerSeconds));
-      expect(t50, 156); // prior 130s × 1.2
-      expect(t75, 205); // prior 171s × 1.2
+      expect(t2, 92);
+      expect(t3, 95);
+      expect(t5, 101);
+      expect(t10, 113);
+      expect(t25, 198);
+      expect(t26, 245);
+      expect(t50, 351);
+      expect(t75, 461);
+      expect(t100, 574);
+      expect(t2, greaterThan(t1));
       expect(t100, greaterThan(t50));
-      expect(t100, 255); // round(full × 0.72); prior 212s × ~1.2
-      expect(t100, lessThan(5 * 60));
-      expect(t10, greaterThan(0));
-      expect(t30, greaterThan(0));
-      // Expose early-curve values for the L2–5 cliff report (not altered here).
-      expect([t2, t3, t4, t5], isNotEmpty);
+      expect(t26, greaterThan(t25)); // capacity band step still rises
+      expect(LevelGenerator.minTimerSeconds, 81); // 36 × 2.25
+
+      // Monotonic non-decreasing across 1–100 (no L1→L2 cliff / inversions).
+      var prev = 0;
+      for (var level = 1; level <= LevelGenerator.totalLevels; level++) {
+        final t = generator.timerSecondsForLevel(level);
+        expect(t, greaterThanOrEqualTo(prev), reason: 'L$level timer dipped');
+        expect(t, greaterThanOrEqualTo(LevelGenerator.minTimerSeconds));
+        prev = t;
+      }
     });
 
     test('scramble depth increases into late bands', () {

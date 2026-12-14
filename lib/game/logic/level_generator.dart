@@ -71,30 +71,53 @@ class LevelGenerator {
   /// Tube capacity for [level] — delegates to [capsuleCapacityForLevel].
   int capacityForLevel(int level) => capsuleCapacityForLevel(level);
 
-  /// Minimum timer so early levels stay playable after the budget trim.
+  /// Pre-scale floor on the 72% budget curve (before [timerPackScale]).
   ///
   /// Was 30s under the 60% curve; scaled ×1.2 with the 72% budget → 36s.
-  static const int minTimerSeconds = 36;
+  static const int baseMinTimerSeconds = 36;
 
-  /// Timer scales with types and scramble depth, then ~72% of that budget.
-  ///
-  /// Level 1 is fixed at [levelOneTimerSeconds] (90s) so the first stage
-  /// starts generous. From level 2 up, the curve is unchanged
-  /// (`full × 0.72`, floor [minTimerSeconds]) ≈ L2 ~41s / L100 255s.
-  ///
-  /// Note: PR #3 halved the full budget; later #12/#14 superseded that with
-  /// the 60%→72% curve + floor kept above.
-  static const int levelOneTimerSeconds = 90;
+  /// Fraction of the full difficulty budget before the pack scale.
+  static const double timerBudgetFactor = 0.72;
 
-  int timerSecondsForLevel(int level) {
+  /// Pack target for level 1 after enlarging the whole curve.
+  ///
+  /// Scale is `target / base(L1)` (= 90/40 = 2.25). Floor and every level
+  /// use the same factor so the shape stays monotonic with no L1 exception.
+  static const int timerPackTargetSeconds = 90;
+
+  /// Pre-scale L1 result of [_baseTimerSecondsForLevel]; documents the pack
+  /// denominator (`timerPackTargetSeconds / baseLevelOneSeconds`).
+  static const int baseLevelOneSeconds = 40;
+
+  /// Enlarges the 72% curve + floor so level 1 is [timerPackTargetSeconds].
+  static const double timerPackScale =
+      timerPackTargetSeconds / baseLevelOneSeconds;
+
+  /// Scaled playable floor (= round(36 × 2.25) → 81s).
+  static int get minTimerSeconds =>
+      (baseMinTimerSeconds * timerPackScale).round();
+
+  /// Unscaled 72% curve (legacy units) used only to build the pack scale.
+  int _baseTimerSecondsForLevel(int level) {
     final L = level.clamp(1, totalLevels);
-    if (L == 1) return levelOneTimerSeconds;
     final types = typeCountForLevel(L);
     final full = 50 +
         (types - 3) * 25 +
         (L * 1.6).round() +
         (scrambleMovesForLevel(L) / 4).round();
-    return max(minTimerSeconds, (full * 0.72).round());
+    return max(baseMinTimerSeconds, (full * timerBudgetFactor).round());
+  }
+
+  /// Single timer curve: types + scramble budget × 0.72, floor, then pack scale.
+  ///
+  /// Level 1 is exactly [timerPackTargetSeconds]; later levels follow the same
+  /// proportional enlarge (no per-level override). Capacity bands / scramble
+  /// rules are unchanged.
+  int timerSecondsForLevel(int level) {
+    final L = level.clamp(1, totalLevels);
+    final base = _baseTimerSecondsForLevel(L);
+    // Scale after the base round so L1 lands on exactly 90 (40 × 2.25).
+    return max(minTimerSeconds, (base * timerPackScale).round());
   }
 
   /// How many reverse pours to scramble the solved board.
