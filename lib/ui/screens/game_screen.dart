@@ -5,6 +5,7 @@ import '../../controllers/game_controller.dart';
 import '../../game/crane/crane_motion.dart';
 import '../../game/fx/capsule_load_fx.dart';
 import '../../game/layout/capsule_board_layout.dart';
+import '../../game/layout/capsule_character_stack.dart';
 import '../../game/layout/playfield_layout.dart';
 import '../../game/level_config.dart';
 import '../../game/models/game_state.dart';
@@ -454,11 +455,15 @@ class _PlayfieldState extends State<_Playfield> {
       height: contentH,
       forRasterArt: false,
     );
-    final bandTop = anchor.origin.dy + outerPad + chrome.top;
-    final bandH = chrome.contentHeight(contentH);
-    final slotH = bandH / slots;
-    final occupiedFromTop = slots - fill;
-    final grabY = bandTop + occupiedFromTop * slotH + slotH * 0.5;
+    final stack = computeCapsuleCharacterStack(
+      contentWidth: contentW,
+      contentHeight: contentH,
+      chrome: chrome,
+      capacity: slots,
+      characterSizeHint: metrics.characterSize,
+    );
+    final contentTop = anchor.origin.dy + outerPad;
+    final grabY = contentTop + stack.centerYFromContentTop(fill - 1, fill);
     return Offset(anchor.center.dx, grabY);
   }
 }

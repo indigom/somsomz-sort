@@ -1,7 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
+import '../../game/layout/capsule_character_stack.dart';
 import '../../game/layout/capsule_chrome.dart';
 import '../../game/models/capsule.dart';
 import '../assets/capsule_art.dart';
@@ -156,6 +155,16 @@ class CapsuleWidget extends StatelessWidget {
                     padBottom: padBottom,
                     contentHeight: contentH,
                   );
+            final stack = computeCapsuleCharacterStack(
+              contentWidth: contentW,
+              contentHeight: contentH,
+              chrome: chrome,
+              capacity: capsule.capacity,
+              characterSizeHint: charSize,
+            );
+            final fittedChar = stack.charSize;
+            final n = capsule.characters.length;
+            final hideFrom = n - hideTopCount;
             return Stack(
               fit: StackFit.expand,
               clipBehavior: Clip.none,
@@ -168,61 +177,32 @@ class CapsuleWidget extends StatelessWidget {
                       height: contentH,
                     ),
                   ),
-                // Character slots only in the mid glass band (not dome/heel).
+                // Size stays at 125% fill; chrome slack becomes vertical gap.
                 Positioned(
                   left: 0,
                   right: 0,
-                  top: chrome.top,
-                  bottom: chrome.bottom,
-                  child: LayoutBuilder(
-                    builder: (context, slotConstraints) {
-                      final slots = capsule.capacity.clamp(1, 12);
-                      final slotH = slotConstraints.maxHeight / slots;
-                      // 1.25× the #18 fill (0.94 / max 0.98 → 1.175 / 1.225).
-                      // Height may exceed one slot (mild neighbor overlap); width
-                      // stays ≤ mid-band so faces don't poke out of the tube.
-                      const slotFill = 0.94 * 1.25;
-                      const slotFillMax = 0.98 * 1.25;
-                      final rawChar = math.min(
-                        slotConstraints.maxWidth * 0.98,
-                        math.max(charSize * slotFill, slotH * slotFill),
-                      );
-                      final maxChar = math.max(8.0, slotH * slotFillMax);
-                      final fittedChar = rawChar.clamp(8.0, maxChar);
-                      // Mild sticky glue — keep pull small so stacks don't
-                      // sag into the heel on tall capacities / dense boards.
-                      final stickyOverlap = fittedChar * 0.03;
-                      final n = capsule.characters.length;
-                      final hideFrom = n - hideTopCount;
-
-                      return Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          for (var i = 0; i < n; i++)
-                            if (i < hideFrom)
-                              Positioned(
-                                left:
-                                    (slotConstraints.maxWidth - fittedChar) / 2,
-                                bottom: _stackBottom(
-                                  index: i,
-                                  slotH: slotH,
-                                  charSize: fittedChar,
-                                  stickyOverlap: stickyOverlap,
-                                ),
-                                child: CharacterWidget(
-                                  type: capsule.characters[i],
-                                  size: fittedChar,
-                                  lifted: selected && capsule.isInTopRun(i),
-                                  groupSelected: selected &&
-                                      capsule.isInTopRun(i) &&
-                                      topRun > 1,
-                                  sticky: capsule.sticksToAbove(i),
-                                  smiling: showActivated,
-                                ),
-                              ),
-                        ],
-                      );
-                    },
+                  top: stack.bandTop,
+                  bottom: stack.bandBottom,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (var i = 0; i < n; i++)
+                        if (i < hideFrom)
+                          Positioned(
+                            left: (contentW - fittedChar) / 2,
+                            bottom: stack.stackBottom(i, n),
+                            child: CharacterWidget(
+                              type: capsule.characters[i],
+                              size: fittedChar,
+                              lifted: selected && capsule.isInTopRun(i),
+                              groupSelected: selected &&
+                                  capsule.isInTopRun(i) &&
+                                  topRun > 1,
+                              sticky: capsule.sticksToAbove(i),
+                              smiling: showActivated,
+                            ),
+                          ),
+                    ],
                   ),
                 ),
               ],
@@ -243,24 +223,6 @@ class CapsuleWidget extends StatelessWidget {
       tube = Opacity(opacity: opacity, child: tube);
     }
     return tube;
-  }
-
-  double _stackBottom({
-    required int index,
-    required double slotH,
-    required double charSize,
-    required double stickyOverlap,
-  }) {
-    // Base position: slot centers from the bottom.
-    var y = index * slotH + (slotH - charSize) / 2;
-    // Pull consecutive same-type characters together.
-    var pull = 0.0;
-    for (var j = 0; j < index; j++) {
-      if (capsule.sticksToAbove(j)) {
-        pull += stickyOverlap;
-      }
-    }
-    return y - pull;
   }
 }
 

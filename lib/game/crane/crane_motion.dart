@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show Offset, Size;
 
 import '../layout/capsule_board_layout.dart';
+import '../layout/capsule_character_stack.dart';
 import '../layout/capsule_chrome.dart';
 
 /// Animation phases for one claw grab-and-drop (~2.4s total).
@@ -361,25 +362,28 @@ List<CapsuleAnchor> computeCapsuleAnchors({
     final fill = (fillCounts != null && index < fillCounts.length)
         ? fillCounts[index].clamp(0, slots)
         : 1;
-    // Match CapsuleWidget: thin outer pad + tube chrome mid-band slots.
+    // Match CapsuleWidget character stack (125% size + spaced pitch).
     final outerPad = (metrics.capsuleHeight * 0.02).clamp(2.0, 6.0);
     final padX = (metrics.capsuleWidth * 0.1).clamp(3.0, 6.0);
     final contentW = metrics.capsuleWidth - 2 * padX;
     final contentH = metrics.capsuleHeight - 2 * outerPad;
-    // Board uses placeholder glass today; keep grab points on that band.
     final chrome = capsuleChromeInsets(
       width: contentW,
       height: contentH,
       forRasterArt: false,
     );
-    final bandTop = top + outerPad + chrome.top;
-    final bandH = chrome.contentHeight(contentH);
-    final slotH = bandH / slots;
-    // Top character sits in the highest occupied slot (from bottom).
-    final occupiedFromTop = slots - fill;
+    final stack = computeCapsuleCharacterStack(
+      contentWidth: contentW,
+      contentHeight: contentH,
+      chrome: chrome,
+      capacity: slots,
+      characterSizeHint: metrics.characterSize,
+    );
+    final contentTop = top + outerPad;
     final grabY = fill <= 0
-        ? bandTop + slotH * 0.5
-        : bandTop + occupiedFromTop * slotH + slotH * 0.5;
+        ? contentTop + stack.bandTop + stack.bandHeight * 0.5
+        : contentTop +
+            stack.centerYFromContentTop(fill - 1, fill);
 
     final midX = left + size.width / 2;
     anchors.add(
