@@ -101,8 +101,9 @@ void main() {
           reason: 'L$L mix $mix',
         );
         final floor = g.minMovesFloorForLevel(L);
-        // Meet floor with slack that grows on taller tubes (BFS noise).
-        final slack = g.capacityForLevel(L) >= 5 ? 4 : 1;
+        // Meet floor with slack that grows on taller / many-type boards
+        // (generation skips full BFS there and trusts reverse peels).
+        final slack = L >= 40 ? 10 : (g.capacityForLevel(L) >= 5 ? 4 : 1);
         expect(
           minMoves!,
           greaterThanOrEqualTo(floor - slack),

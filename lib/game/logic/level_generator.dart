@@ -370,7 +370,8 @@ class LevelGenerator {
     if (best != null) return wrap(best!);
 
     // Path C: constructive fallback. Pair-first only on small boards — large
-    // type counts burn BFS on unsolvable pair stripes.
+    // type counts burn BFS on unsolvable pair stripes. Always pair-repair
+    // so we never ship a pure rainbow stripe when avoidable.
     if (enforceMixGates) {
       final built = _tryConstructiveMixed(
         level: clamped,
@@ -379,7 +380,18 @@ class LevelGenerator {
         capacity: cap,
         preferPairsFirst: typeCount <= 5,
       );
-      if (built != null) return wrap(built);
+      if (built != null) {
+        final rng = rngForLevel(clamped, attempt: 777);
+        final repaired = _ensurePairedMix(
+          built,
+          rng,
+          capacity: cap,
+          preferPairs: true,
+        );
+        final mix = evaluateBoardMix(repaired);
+        if (passesHardGates(repaired, mix)) return wrap(repaired);
+        return wrap(built);
+      }
     }
 
     // Absolute fallback: emergency reverse peel, then classic stripe.
@@ -391,9 +403,33 @@ class LevelGenerator {
     );
     if (!_hasCompletedCapsule(emergency) &&
         _engine.hasLegalMoves(emergency)) {
+      final rng = rngForLevel(clamped, attempt: 1003);
+      final repaired = _ensurePairedMix(
+        emergency,
+        rng,
+        capacity: cap,
+        preferPairs: true,
+      );
+      if (!_hasCompletedCapsule(repaired) &&
+          _engine.hasLegalMoves(repaired) &&
+          evaluateBoardMix(repaired).isWellMixed(capacity: cap)) {
+        return wrap(repaired);
+      }
       return wrap(emergency);
     }
-    return wrap(_stripeBoard(types, empties, cap, 0));
+    // Last resort stripe — try one pair-repair pass first.
+    final stripe = _stripeBoard(types, empties, cap, 0);
+    final stripeRepaired = _ensurePairedMix(
+      stripe,
+      rngForLevel(clamped, attempt: 1004),
+      capacity: cap,
+      preferPairs: true,
+    );
+    if (evaluateBoardMix(stripeRepaired).isWellMixed(capacity: cap) &&
+        !_hasCompletedCapsule(stripeRepaired)) {
+      return wrap(stripeRepaired);
+    }
+    return wrap(stripe);
   }
 
   /// True when a filled tube is a single color (sorted clump / boring start).
