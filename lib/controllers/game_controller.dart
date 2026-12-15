@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../game/fx/capsule_load_fx.dart';
+import '../game/fx/character_land.dart';
 import '../game/level_config.dart';
 import '../game/logic/game_engine.dart';
 import '../game/logic/level_generator.dart';
@@ -80,6 +81,9 @@ class GameController extends ChangeNotifier {
   int? _rejectTargetIndex;
   int _rejectPulse = 0;
   Timer? _rejectTimer;
+  int? _landTargetIndex;
+  int _landPulse = 0;
+  Timer? _landTimer;
 
   /// All targets logically loaded; win dialog waits until haul FX finishes
   /// plus [rocketLaunchDelay] after the last cargo release retracts.
@@ -115,6 +119,12 @@ class GameController extends ChangeNotifier {
 
   /// Monotonic pulse so UI can re-trigger reject animation.
   int get rejectPulse => _rejectPulse;
+
+  /// Capsule that plays a soft land jiggle after a pour settles.
+  int? get landTargetIndex => _landTargetIndex;
+
+  /// Monotonic pulse so UI can re-trigger land squash/stretch.
+  int get landPulse => _landPulse;
 
   @visibleForTesting
   bool get debugHasUndoSnapshot => _undoSnapshot != null;
@@ -291,13 +301,28 @@ class GameController extends ChangeNotifier {
   /// UI: jump arc finished.
   void completeCharacterJump() {
     if (_jump == null) return;
+    final landTo = _jump!.to;
     final after = _state;
     _jump = null;
+    _pulseLand(landTo);
     if (after != null) {
       _enqueueLoadFxFrom(after);
     }
     _flushQueuedTap();
     notifyListeners();
+  }
+
+  void _pulseLand(int index) {
+    _landTimer?.cancel();
+    _landTargetIndex = index;
+    _landPulse++;
+    // Visual-only; does not lock input. Clear after the jiggle ends.
+    _landTimer = Timer(CharacterLandTiming.duration, () {
+      if (_landTargetIndex == index) {
+        _landTargetIndex = null;
+        notifyListeners();
+      }
+    });
   }
 
   /// UI: celebrate hold finished → start crane haul.
@@ -392,6 +417,7 @@ class GameController extends ChangeNotifier {
   void disposeController() {
     _timer?.cancel();
     _rejectTimer?.cancel();
+    _landTimer?.cancel();
     _cancelWinPresentation();
   }
 
@@ -399,6 +425,7 @@ class GameController extends ChangeNotifier {
   void dispose() {
     _timer?.cancel();
     _rejectTimer?.cancel();
+    _landTimer?.cancel();
     _cancelWinPresentation();
     unawaited(_sfx.dispose());
     super.dispose();
@@ -510,6 +537,8 @@ class GameController extends ChangeNotifier {
     _queuedTap = null;
     _rejectTimer?.cancel();
     _rejectTargetIndex = null;
+    _landTimer?.cancel();
+    _landTargetIndex = null;
     _cancelWinPresentation();
   }
 

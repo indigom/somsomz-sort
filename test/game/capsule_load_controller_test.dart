@@ -169,6 +169,10 @@ void main() {
     controller.tapCapsule(2); // select mint while locked
     expect(controller.state!.selectedIndex, 2);
     controller.completeCharacterJump();
+    // Land jiggle is visual-only on the pour target; jump lock already cleared.
+    expect(controller.landTargetIndex, 1);
+    expect(controller.landPulse, greaterThan(0));
+    expect(controller.isJumpAnimating, isFalse);
   });
 
   test('input stays open during haul; undo aborts FX', () {
