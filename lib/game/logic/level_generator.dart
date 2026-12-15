@@ -272,14 +272,20 @@ class LevelGenerator {
 
     // Path A: seeded greedy deals (naturally mixed, often with pairs).
     // Optional light reverse-scramble on later attempts for deeper puzzles.
-    final greedyAttempts = typeCount <= 4 ? 20 : 28;
+    // Keep solver calls bounded — full 1…100 generation must stay practical.
+    // Tall / many-type boards: skip greedy BFS (too slow) and go to reverse.
+    final greedyAttempts = typeCount >= 7
+        ? 0
+        : (typeCount <= 4 ? 10 : (typeCount <= 6 ? 8 : 5));
+    // Cap BFS expansions per try; reverse-scramble path is solvable by construction.
+    final tryStates = maxStates > 80000 ? 80000 : maxStates;
     for (var attempt = 0; attempt < greedyAttempts; attempt++) {
       final rng = rngForLevel(clamped, attempt: attempt);
       var capsules = _greedyMixedBoard(types, empties, cap, rng);
       // Deeper levels / later attempts: a few reverse peels for more chaos.
-      final extra = attempt < 6
+      final extra = attempt < 3
           ? 0
-          : ((baseMoves ~/ 5) + (attempt - 6)).clamp(0, baseMoves ~/ 2);
+          : ((baseMoves ~/ 6) + (attempt - 3)).clamp(0, baseMoves ~/ 3);
       if (extra > 0) {
         capsules = _scramble(
           capsules,
@@ -301,24 +307,27 @@ class LevelGenerator {
       if (!passesHardGates(capsules, mix)) continue;
       // Skip tidy rainbow layouts (no doubles) — prefer paired mixes.
       if (_looksLikePureStripe(mix)) continue;
-      if (_hasMonoColorTube(capsules: capsules) && attempt < 28) continue;
+      if (_hasMonoColorTube(capsules: capsules) && attempt < 8) continue;
       final minMoves = _solver.minMoves(
         capsules,
         targetLoadCount: typeCount,
-        maxStates: maxStates,
+        maxStates: tryStates,
       );
       if (minMoves == null) continue;
       consider(capsules, minMoves, mix);
 
-      if (mix.adjacentSameRatio > adjCeiling && attempt < 20) continue;
+      if (mix.adjacentSameRatio > adjCeiling && attempt < 6) continue;
 
       if (minMoves >= floor) return wrap(capsules);
-      // Accept near-floor after a few samples so generation stays fast.
-      if (attempt >= 5 && minMoves >= floor - 2) return wrap(capsules);
+      // Accept a solid mixed board quickly so 100-level suites stay fast.
+      if (attempt >= 1 && minMoves >= floor - 2) return wrap(capsules);
+      if (attempt >= 3) return wrap(capsules);
     }
 
-    // Path B: reverse-scramble from solved (seeded depth).
-    for (var attempt = 0; attempt < 12; attempt++) {
+    // Path B: reverse-scramble from solved — solvable by construction.
+    // On tall boards skip BFS entirely (trust reverse peels + mix gates).
+    final skipBfs = typeCount >= 7 || cap >= 6;
+    for (var attempt = 0; attempt < (skipBfs ? 10 : 6); attempt++) {
       final rng = rngForLevel(clamped, attempt: 200 + attempt);
       var capsules = _scramble(
         solvedStart(),
@@ -335,27 +344,40 @@ class LevelGenerator {
       );
       final mix = evaluateBoardMix(capsules);
       if (!passesHardGates(capsules, mix)) continue;
-      if (_looksLikePureStripe(mix) && attempt < 16) continue;
+      if (_looksLikePureStripe(mix) && attempt < 6) continue;
+      if (skipBfs) {
+        consider(capsules, floor, mix);
+        return wrap(capsules);
+      }
       final minMoves = _solver.minMoves(
         capsules,
         targetLoadCount: typeCount,
-        maxStates: maxStates * 2,
+        maxStates: tryStates,
       );
-      if (minMoves == null) continue;
+      // Reverse peels are solvable even if BFS times out — accept after a
+      // couple of attempts when mix gates already passed.
+      if (minMoves == null) {
+        if (attempt >= 2) {
+          consider(capsules, floor, mix);
+          return wrap(capsules);
+        }
+        continue;
+      }
       consider(capsules, minMoves, mix);
-      if (minMoves >= floor) return wrap(capsules);
+      if (minMoves >= floor || attempt >= 2) return wrap(capsules);
     }
 
     if (best != null) return wrap(best!);
 
-    // Path C: constructive fallback (pair-first), accept even if striped.
+    // Path C: constructive fallback. Pair-first only on small boards — large
+    // type counts burn BFS on unsolvable pair stripes.
     if (enforceMixGates) {
       final built = _tryConstructiveMixed(
         level: clamped,
         types: types,
         empties: empties,
         capacity: cap,
-        preferPairsFirst: true,
+        preferPairsFirst: typeCount <= 5,
       );
       if (built != null) return wrap(built);
     }
