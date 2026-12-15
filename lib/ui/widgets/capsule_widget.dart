@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../game/fx/character_land.dart';
 import '../../game/layout/capsule_character_stack.dart';
 import '../../game/layout/capsule_chrome.dart';
 import '../../game/models/capsule.dart';
@@ -21,6 +22,8 @@ class CapsuleWidget extends StatelessWidget {
     this.activated = false,
     this.rejecting = false,
     this.rejectPulse = 0,
+    this.landing = false,
+    this.landPulse = 0,
     this.art = CapsuleArt.placeholder,
     this.opacity = 1,
   });
@@ -43,6 +46,12 @@ class CapsuleWidget extends StatelessWidget {
 
   /// Bumps to re-trigger [rejecting] animation when the same capsule is hit again.
   final int rejectPulse;
+
+  /// Soft squash/stretch after poured characters settle into this tube.
+  final bool landing;
+
+  /// Bumps to re-trigger [landing] animation.
+  final int landPulse;
 
   final CapsuleArt art;
   final double opacity;
@@ -183,26 +192,31 @@ class CapsuleWidget extends StatelessWidget {
                   right: 0,
                   top: stack.bandTop,
                   bottom: stack.bandBottom,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (var i = 0; i < n; i++)
-                        if (i < hideFrom)
-                          Positioned(
-                            left: (contentW - fittedChar) / 2,
-                            bottom: stack.stackBottom(i, n),
-                            child: CharacterWidget(
-                              type: capsule.characters[i],
-                              size: fittedChar,
-                              lifted: selected && capsule.isInTopRun(i),
-                              groupSelected: selected &&
-                                  capsule.isInTopRun(i) &&
-                                  topRun > 1,
-                              sticky: capsule.sticksToAbove(i),
-                              smiling: showActivated,
+                  child: _maybeLandJiggle(
+                    landing: landing,
+                    landPulse: landPulse,
+                    charSize: fittedChar,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (var i = 0; i < n; i++)
+                          if (i < hideFrom)
+                            Positioned(
+                              left: (contentW - fittedChar) / 2,
+                              bottom: stack.stackBottom(i, n),
+                              child: CharacterWidget(
+                                type: capsule.characters[i],
+                                size: fittedChar,
+                                lifted: selected && capsule.isInTopRun(i),
+                                groupSelected: selected &&
+                                    capsule.isInTopRun(i) &&
+                                    topRun > 1,
+                                sticky: capsule.sticksToAbove(i),
+                                smiling: showActivated,
+                              ),
                             ),
-                          ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -223,6 +237,75 @@ class CapsuleWidget extends StatelessWidget {
       tube = Opacity(opacity: opacity, child: tube);
     }
     return tube;
+  }
+
+  Widget _maybeLandJiggle({
+    required bool landing,
+    required int landPulse,
+    required double charSize,
+    required Widget child,
+  }) {
+    if (!landing) return child;
+    return _LandJiggle(
+      key: ValueKey('land-$landPulse'),
+      charSize: charSize,
+      child: child,
+    );
+  }
+}
+
+/// Whole-stack squash & stretch when poured characters settle.
+class _LandJiggle extends StatefulWidget {
+  const _LandJiggle({
+    super.key,
+    required this.charSize,
+    required this.child,
+  });
+
+  final double charSize;
+  final Widget child;
+
+  @override
+  State<_LandJiggle> createState() => _LandJiggleState();
+}
+
+class _LandJiggleState extends State<_LandJiggle>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: CharacterLandTiming.duration,
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final d = characterLandDeform(_controller.value);
+        return Transform.translate(
+          offset: Offset(0, d.dyNorm * widget.charSize),
+          child: Transform(
+            alignment: Alignment.bottomCenter,
+            transform: Matrix4.diagonal3Values(d.scaleX, d.scaleY, 1),
+            filterQuality: FilterQuality.low,
+            child: child,
+          ),
+        );
+      },
+      child: widget.child,
+    );
   }
 }
 

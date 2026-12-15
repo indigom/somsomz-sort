@@ -321,6 +321,8 @@ class _PlayfieldState extends State<_Playfield> {
                               loadFx!.grabbed),
                       rejecting: controller.rejectTargetIndex == idx,
                       rejectPulse: controller.rejectPulse,
+                      landing: controller.landTargetIndex == idx,
+                      landPulse: controller.landPulse,
                       width: metrics.capsuleWidth,
                       height: metrics.capsuleHeight,
                       characterSize: metrics.characterSize,
