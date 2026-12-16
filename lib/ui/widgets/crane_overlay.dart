@@ -299,7 +299,7 @@ class _CraneOverlayState extends State<CraneOverlay>
                 Positioned(
                   left: pose.cargo.dx - cargoW / 2,
                   // Claw body (grab pivot) sits ~10px above the capsule rim.
-                  top: pose.cargo.dy + 10,
+                  top: pose.cargo.dy + 13,
                   width: cargoW,
                   height: cargoH,
                   child: Opacity(

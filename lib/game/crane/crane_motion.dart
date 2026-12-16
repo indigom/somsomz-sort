@@ -394,7 +394,7 @@ List<CapsuleAnchor> computeCapsuleAnchors({
         center: center,
         grabPoint: Offset(midX, grabY),
         // Claw body pins ~10px above the rim; cargo hangs just under the tongs.
-        liftPoint: Offset(midX, top - 10),
+        liftPoint: Offset(midX, top - 13),
       ),
     );
   }
