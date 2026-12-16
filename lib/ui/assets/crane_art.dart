@@ -90,9 +90,10 @@ class CraneArt {
   /// Default vector placeholder (no raster files required).
   static const CraneArt placeholder = CraneArt();
 
-  /// Claw rasters under `assets/crane/` (rail / trolley stay vector until art
-  /// lands — leave those asset paths null so [CranePainter] draws them).
+  /// Claw + rail rasters under `assets/crane/` (trolley stays vector until
+  /// art lands — leave that asset path null so [CranePainter] draws it).
   static const CraneArt bundled = CraneArt(
+    railAsset: 'assets/crane/rail.png',
     clawOpenAsset: 'assets/crane/claw_open.png',
     clawClosedAsset: 'assets/crane/claw_closed.png',
     clawLogicalSize: Size(104, 88),
