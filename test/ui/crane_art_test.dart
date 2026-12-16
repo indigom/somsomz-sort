@@ -9,8 +9,8 @@ void main() {
       expect(CraneArt.placeholder.hasClawPair, isFalse);
     });
 
-    test('bundled claw rasters; rail/trolley stay vector placeholders', () {
-      expect(CraneArt.bundled.railAsset, isNull);
+    test('bundled claw+rail rasters; trolley stays vector placeholder', () {
+      expect(CraneArt.bundled.railAsset, 'assets/crane/rail.png');
       expect(CraneArt.bundled.trolleyAsset, isNull);
       expect(CraneArt.bundled.clawOpenAsset, 'assets/crane/claw_open.png');
       expect(CraneArt.bundled.clawClosedAsset, 'assets/crane/claw_closed.png');
