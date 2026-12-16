@@ -292,20 +292,7 @@ class _CraneOverlayState extends State<CraneOverlay>
                         const SizedBox.shrink(),
                   ),
                 ),
-              if (clawAsset != null)
-                Positioned(
-                  left: clawOrigin.dx,
-                  top: clawOrigin.dy,
-                  width: art.clawLogicalSize.width,
-                  height: art.clawLogicalSize.height,
-                  child: Image.asset(
-                    clawAsset,
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.medium,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const SizedBox.shrink(),
-                  ),
-                ),
+              // Cargo under the claw so closed tongs read in front of the tube.
               if (haul != null && pose.showCargo)
                 Positioned(
                   left: pose.cargo.dx - cargoW / 2,
@@ -324,6 +311,20 @@ class _CraneOverlayState extends State<CraneOverlay>
                       art: CapsuleArt.placeholder,
                       onTap: () {},
                     ),
+                  ),
+                ),
+              if (clawAsset != null)
+                Positioned(
+                  left: clawOrigin.dx,
+                  top: clawOrigin.dy,
+                  width: art.clawLogicalSize.width,
+                  height: art.clawLogicalSize.height,
+                  child: Image.asset(
+                    clawAsset,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox.shrink(),
                   ),
                 ),
             ],
