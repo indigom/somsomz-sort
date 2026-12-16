@@ -9,9 +9,9 @@ void main() {
       expect(CraneArt.placeholder.hasClawPair, isFalse);
     });
 
-    test('bundled points at the designer file names', () {
-      expect(CraneArt.bundled.railAsset, 'assets/crane/rail.png');
-      expect(CraneArt.bundled.trolleyAsset, 'assets/crane/trolley.png');
+    test('bundled claw rasters; rail/trolley stay vector placeholders', () {
+      expect(CraneArt.bundled.railAsset, isNull);
+      expect(CraneArt.bundled.trolleyAsset, isNull);
       expect(CraneArt.bundled.clawOpenAsset, 'assets/crane/claw_open.png');
       expect(CraneArt.bundled.clawClosedAsset, 'assets/crane/claw_closed.png');
       expect(CraneArt.bundled.hasRasterArt, isTrue);
@@ -29,10 +29,20 @@ void main() {
 
     test('open/closed share logical size and grab pivot defaults', () {
       const art = CraneArt.bundled;
-      expect(art.clawLogicalSize, const Size(56, 48));
-      expect(art.clawGrabPivot, const Offset(0.5, 0.72));
+      expect(art.clawLogicalSize, const Size(104, 88));
+      expect(art.clawGrabPivot, const Offset(0.5, 0.45));
       expect(art.clawCableAttach, const Offset(0.5, 0.12));
       expect(art.trolleyCableAttach, const Offset(0.5, 1.0));
+    });
+
+    test('displayBoost enlarges claw toward capsule width', () {
+      final plain = CraneArt.scaleForCapsuleWidth(72, displayBoost: 1);
+      final boosted = CraneArt.scaleForCapsuleWidth(72);
+      expect(boosted / plain, closeTo(CraneArt.displayBoost, 1e-9));
+      expect(
+        CraneArt.bundled.scaledBy(boosted).clawLogicalSize.width,
+        greaterThan(72 * 1.5),
+      );
     });
 
     test('worldPointForPinnedPivot maps grab pivot to pin', () {
@@ -65,9 +75,9 @@ void main() {
       final small = CraneArt.scaleForCapsuleWidth(40);
       final large = CraneArt.scaleForCapsuleWidth(72);
       expect(large, greaterThan(small));
-      final scaled = CraneArt.placeholder.scaledBy(large);
-      expect(scaled.clawLogicalSize.width, greaterThan(56));
-      expect(scaled.clawGrabPivot, CraneArt.placeholder.clawGrabPivot);
+      final scaled = CraneArt.bundled.scaledBy(large);
+      expect(scaled.clawLogicalSize.width, greaterThan(72));
+      expect(scaled.clawGrabPivot, CraneArt.bundled.clawGrabPivot);
     });
   });
 }

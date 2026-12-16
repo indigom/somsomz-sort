@@ -93,7 +93,7 @@ void main() {
                   CraneOverlay(
                     fieldSize: const Size(360, 640),
                     capsuleWidth: 56,
-                    art: CraneArt.placeholder,
+                    art: CraneArt.bundled,
                     haulKey: 'shot-haul',
                     haul: CraneHaulJob(
                       sourceGrab: const Offset(76, 230),
@@ -115,6 +115,20 @@ void main() {
       ),
     );
 
+    await tester.pump();
+    final ctx = tester.element(find.byType(CraneOverlay));
+    await tester.runAsync(() async {
+      await precacheImage(
+        const AssetImage('assets/crane/claw_open.png'),
+        ctx,
+      );
+      await precacheImage(
+        const AssetImage('assets/crane/claw_closed.png'),
+        ctx,
+      );
+    });
+    await tester.pump();
+
     Future<void> shot(String name) async {
       await tester.pump();
       final boundary =
@@ -128,7 +142,6 @@ void main() {
       });
     }
 
-    await tester.pump();
     await shot('capsule-fx-haul-00-start');
     await shot('crane-higher-slow-00-start');
 

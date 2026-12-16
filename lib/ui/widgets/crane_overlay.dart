@@ -74,14 +74,20 @@ class _CraneOverlayState extends State<CraneOverlay>
   bool _completed = false;
 
   Offset get _home => Offset(widget.fieldSize.width * 0.42, 0);
-  static const double _railY = 10.0;
-  static const double _retractedY = 28.0;
+  // Raised toward the HUD (~36px) so the larger claw clears the top row.
+  // Overlap with undo/restart chips is acceptable for now.
+  static const double _railY = -26.0;
+  static const double _retractedY = -8.0;
 
   @override
   void initState() {
     super.initState();
-    _scaledArt =
-        widget.art.scaledBy(CraneArt.scaleForCapsuleWidth(widget.capsuleWidth));
+    _scaledArt = widget.art.scaledBy(
+      CraneArt.scaleForCapsuleWidth(
+        widget.capsuleWidth,
+        baseClawWidth: widget.art.clawLogicalSize.width,
+      ),
+    );
     _controller = AnimationController(
       vsync: this,
       duration: CraneTimeline.total,
@@ -96,8 +102,12 @@ class _CraneOverlayState extends State<CraneOverlay>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.capsuleWidth != widget.capsuleWidth ||
         oldWidget.art != widget.art) {
-      _scaledArt = widget.art
-          .scaledBy(CraneArt.scaleForCapsuleWidth(widget.capsuleWidth));
+      _scaledArt = widget.art.scaledBy(
+        CraneArt.scaleForCapsuleWidth(
+          widget.capsuleWidth,
+          baseClawWidth: widget.art.clawLogicalSize.width,
+        ),
+      );
     }
     // Restart only when the haul *identity* changes — not when the parent
     // rebuilds with a freshly allocated [CraneHaulJob] for the same FX.
@@ -236,6 +246,7 @@ class _CraneOverlayState extends State<CraneOverlay>
                     drawCable: art.cableAsset == null,
                     clawSpreadScale: CraneArt.scaleForCapsuleWidth(
                       widget.capsuleWidth,
+                      baseClawWidth: widget.art.clawLogicalSize.width,
                     ),
                   ),
                 ),
@@ -283,24 +294,12 @@ class _CraneOverlayState extends State<CraneOverlay>
                         const SizedBox.shrink(),
                   ),
                 ),
-              if (clawAsset != null)
-                Positioned(
-                  left: clawOrigin.dx,
-                  top: clawOrigin.dy,
-                  width: art.clawLogicalSize.width,
-                  height: art.clawLogicalSize.height,
-                  child: Image.asset(
-                    clawAsset,
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.medium,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const SizedBox.shrink(),
-                  ),
-                ),
+              // Cargo under the claw so closed tongs read in front of the tube.
               if (haul != null && pose.showCargo)
                 Positioned(
                   left: pose.cargo.dx - cargoW / 2,
-                  top: pose.cargo.dy - cargoH * 0.15,
+                  // Claw body (grab pivot) sits ~10px above the capsule rim.
+                  top: pose.cargo.dy + 13,
                   width: cargoW,
                   height: cargoH,
                   child: Opacity(
@@ -315,6 +314,20 @@ class _CraneOverlayState extends State<CraneOverlay>
                       art: CapsuleArt.placeholder,
                       onTap: () {},
                     ),
+                  ),
+                ),
+              if (clawAsset != null)
+                Positioned(
+                  left: clawOrigin.dx,
+                  top: clawOrigin.dy,
+                  width: art.clawLogicalSize.width,
+                  height: art.clawLogicalSize.height,
+                  child: Image.asset(
+                    clawAsset,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox.shrink(),
                   ),
                 ),
             ],
