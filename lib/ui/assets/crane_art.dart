@@ -22,7 +22,7 @@ import 'package:flutter/material.dart';
 ///
 /// **Capsule sizing:** Capsule tubes scale with level density / screen size.
 /// Use [scaleForCapsuleWidth] + [scaledBy] so the closed tongs visually span
-/// about the capsule width (draw claw ~1.15× capsule width). Base
+/// the capsule (draw claw ≈ capsule×[spanFactor]×[displayBoost]). Base
 /// [clawLogicalSize] is authored for capsule haul (~104×88 @1x).
 class CraneArt {
   const CraneArt({
@@ -37,7 +37,8 @@ class CraneArt {
     this.cableLogicalWidth = 6,
     this.trolleyCableAttach = const Offset(0.5, 1.0),
     this.clawCableAttach = const Offset(0.5, 0.12),
-    this.clawGrabPivot = const Offset(0.5, 0.72),
+    // Body/tongs junction — pin here; overlay hangs cargo ~10px below.
+    this.clawGrabPivot = const Offset(0.5, 0.45),
     this.railColor = const Color(0xFF9FB4C7),
     this.trolleyColor = const Color(0xFFE8F1F8),
     this.clawColor = const Color(0xFFFFC857),
@@ -97,7 +98,10 @@ class CraneArt {
     clawLogicalSize: Size(104, 88),
   );
 
-  /// Scale factor so claw width ≈ [capsuleWidth] × 1.15.
+  /// Extra visual scale so raster tongs read at capsule size (not character).
+  static const double displayBoost = 1.8;
+
+  /// Scale factor so claw width ≈ [capsuleWidth] × [spanFactor] × [displayBoost].
   ///
   /// Art note: author open/closed claws on a shared canvas whose **inner tong
   /// span when closed** matches the tube width at scale 1.0 against
@@ -107,9 +111,11 @@ class CraneArt {
     double capsuleWidth, {
     double baseClawWidth = 104,
     double spanFactor = 1.15,
+    double displayBoost = CraneArt.displayBoost,
   }) {
     if (baseClawWidth <= 0) return 1;
-    return ((capsuleWidth * spanFactor) / baseClawWidth).clamp(0.7, 2.2);
+    return ((capsuleWidth * spanFactor * displayBoost) / baseClawWidth)
+        .clamp(0.7, 4.0);
   }
 
   /// Copy with uniformly scaled claw / trolley / cable (rail stays full-width).

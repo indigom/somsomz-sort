@@ -74,8 +74,10 @@ class _CraneOverlayState extends State<CraneOverlay>
   bool _completed = false;
 
   Offset get _home => Offset(widget.fieldSize.width * 0.42, 0);
-  static const double _railY = 10.0;
-  static const double _retractedY = 28.0;
+  // Raised toward the HUD (~36px) so the larger claw clears the top row.
+  // Overlap with undo/restart chips is acceptable for now.
+  static const double _railY = -26.0;
+  static const double _retractedY = -8.0;
 
   @override
   void initState() {
@@ -296,7 +298,8 @@ class _CraneOverlayState extends State<CraneOverlay>
               if (haul != null && pose.showCargo)
                 Positioned(
                   left: pose.cargo.dx - cargoW / 2,
-                  top: pose.cargo.dy - cargoH * 0.15,
+                  // Claw body (grab pivot) sits ~10px above the capsule rim.
+                  top: pose.cargo.dy + 10,
                   width: cargoW,
                   height: cargoH,
                   child: Opacity(

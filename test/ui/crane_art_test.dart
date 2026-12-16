@@ -30,9 +30,19 @@ void main() {
     test('open/closed share logical size and grab pivot defaults', () {
       const art = CraneArt.bundled;
       expect(art.clawLogicalSize, const Size(104, 88));
-      expect(art.clawGrabPivot, const Offset(0.5, 0.72));
+      expect(art.clawGrabPivot, const Offset(0.5, 0.45));
       expect(art.clawCableAttach, const Offset(0.5, 0.12));
       expect(art.trolleyCableAttach, const Offset(0.5, 1.0));
+    });
+
+    test('displayBoost enlarges claw toward capsule width', () {
+      final plain = CraneArt.scaleForCapsuleWidth(72, displayBoost: 1);
+      final boosted = CraneArt.scaleForCapsuleWidth(72);
+      expect(boosted / plain, closeTo(CraneArt.displayBoost, 1e-9));
+      expect(
+        CraneArt.bundled.scaledBy(boosted).clawLogicalSize.width,
+        greaterThan(72 * 1.5),
+      );
     });
 
     test('worldPointForPinnedPivot maps grab pivot to pin', () {
