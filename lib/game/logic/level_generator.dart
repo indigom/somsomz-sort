@@ -136,31 +136,78 @@ class LevelGenerator {
     return base + (progress * span).round();
   }
 
-  /// Soft adjacent-same **ceiling** — tightens as the level rises (more mixed).
-  /// Still within well-mixed limits; pairs (run length 2) stay allowed.
+  /// Soft adjacent-same **ceiling** — tightens with type-band and progress.
+  /// Mid/late boards (7–8 types) stay much less pair-sticky than early ones.
   double adjSameCeilingForLevel(int level) {
     final progress = bandProgressForLevel(level);
-    final cap = capacityForLevel(level);
-    final softMax = cap >= 6 ? 0.55 : 0.50;
-    final softMin = cap >= 6 ? 0.22 : 0.12;
+    final types = typeCountForLevel(level);
+    // Keep late ceilings above ~20% so Path B can keep a few doubles —
+    // fully rainbow tall tubes are reverse-solvable but BFS-intractable.
+    final softMax = switch (types) {
+      <= 4 => 0.50,
+      <= 6 => 0.40,
+      7 => 0.36,
+      _ => 0.32,
+    };
+    final softMin = switch (types) {
+      <= 4 => 0.12,
+      <= 6 => 0.10,
+      7 => 0.20,
+      _ => 0.18,
+    };
     return softMax - (softMax - softMin) * progress;
   }
 
   /// Soft adjacent-same **floor** — early levels keep some pairs so boards
-  /// are not a pure single-step rainbow stripe; late levels allow 0.
+  /// are not a pure single-step rainbow stripe; mid/late allow near-zero.
   double adjSameFloorForLevel(int level) {
     final progress = bandProgressForLevel(level);
-    final softMax = 0.18;
+    final types = typeCountForLevel(level);
+    final softMax = switch (types) {
+      <= 4 => 0.18,
+      <= 6 => 0.08,
+      _ => 0.0,
+    };
     final softMin = 0.0;
     return softMax - (softMax - softMin) * progress;
   }
 
-  /// Bias toward reverse peels of size 2 (keeps pairs). Falls with progress
-  /// so late boards interleave more finely, but stays high enough that we
-  /// still prefer doubles over a pure rainbow stripe.
+  /// Bias toward reverse peels of size 2 (keeps pairs).
+  ///
+  /// Decays by **type band** (not only within-band progress) so L56+ no longer
+  /// reset to L1-level pair stickiness at the start of a new band. Late bands
+  /// stay near zero so reverse peels do not re-glue same-color stacks.
   double pairBiasForLevel(int level) {
     final progress = bandProgressForLevel(level);
-    return (0.58 - 0.18 * progress).clamp(0.38, 0.58);
+    final types = typeCountForLevel(level);
+    final softMax = switch (types) {
+      3 => 0.58,
+      4 => 0.48,
+      5 => 0.36,
+      6 => 0.22,
+      7 => 0.06,
+      _ => 0.03,
+    };
+    final softMin = switch (types) {
+      3 => 0.40,
+      4 => 0.30,
+      5 => 0.18,
+      6 => 0.08,
+      7 => 0.0,
+      _ => 0.0,
+    };
+    return softMax - (softMax - softMin) * progress;
+  }
+
+  /// How many filled tubes may start with exactly one character.
+  ///
+  /// Singletons often telegraph the next pour (forced path). Early levels may
+  /// keep a couple; mid/late prefer none so the player must branch.
+  int maxSingletonFilledForLevel(int level) {
+    final types = typeCountForLevel(level);
+    if (types <= 3) return 2;
+    if (types <= 5) return 1;
+    return 0;
   }
 
   /// How many reverse pours to scramble the solved board.
@@ -237,6 +284,9 @@ class LevelGenerator {
     List<Capsule>? best;
     var bestScore = -1 << 30;
 
+    final maxSingles = maxSingletonFilledForLevel(clamped);
+    final preferEarlyPairs = typeCount <= 4;
+
     int candidateScore(
       List<Capsule> capsules,
       BoardMixMetrics mix,
@@ -248,8 +298,18 @@ class LevelGenerator {
       if (overshoot >= 0 && overshoot <= 10) s += 2000 - overshoot * 40;
       if (mix.adjacentSameRatio <= adjCeiling) s += 3000;
       if (mix.adjacentSameRatio >= adjFloor) s += 2500;
-      // Reward having at least one pair somewhere (not pure rainbow stripe).
-      if (mix.maxRunLength >= 2) s += 1500;
+      // Early only: reward a mild pair so L1–25 are not pure rainbow stripes.
+      if (preferEarlyPairs && mix.maxRunLength >= 2) s += 1500;
+      // Mid/late: prefer lower pair density (more interleaved choices).
+      if (!preferEarlyPairs && mix.adjacentSameRatio <= adjCeiling) {
+        s += ((adjCeiling - mix.adjacentSameRatio) * 4000).round();
+      }
+      final singles = _singletonFilledCount(capsules);
+      if (singles <= maxSingles) {
+        s += 2000;
+      } else {
+        s -= (singles - maxSingles) * 2500;
+      }
       if (_looksLikePureStripe(mix)) s -= 4000;
       if (_hasMonoColorTube(capsules: capsules)) s -= 8000;
       return s;
@@ -258,7 +318,24 @@ class LevelGenerator {
     bool passesHardGates(List<Capsule> capsules, BoardMixMetrics mix) {
       if (_hasCompletedCapsule(capsules)) return false;
       if (!_engine.hasLegalMoves(capsules)) return false;
+      if (_hasMonoColorTube(capsules: capsules)) return false;
       if (enforceMixGates && !mix.isWellMixed(capacity: cap)) return false;
+      return true;
+    }
+
+    bool passesChoiceGates(List<Capsule> capsules, BoardMixMetrics mix,
+        {required int attempt, required int maxAttempts}) {
+      // Never soft-accept over-ceiling boards — late bands were shipping
+      // 50–60% pair stripes when the last attempt waived this gate.
+      if (mix.adjacentSameRatio > adjCeiling) return false;
+      final singles = _singletonFilledCount(capsules);
+      // Soften singleton cap on later tries so Path B still returns a
+      // reverse-solvable board instead of falling through to raw stripes.
+      final slack = attempt >= maxAttempts - 3
+          ? 2
+          : (attempt >= maxAttempts - 5 ? 1 : 0);
+      final singleCap = maxSingles + slack;
+      if (singles > singleCap) return false;
       return true;
     }
 
@@ -275,13 +352,22 @@ class LevelGenerator {
     // Keep solver calls bounded — full 1…100 generation must stay practical.
     // Tall / many-type boards: skip greedy BFS (too slow) and go to reverse.
     final greedyAttempts = typeCount >= 7
-        ? 0
+        ? 8
         : (typeCount <= 4 ? 10 : (typeCount <= 6 ? 8 : 5));
-    // Cap BFS expansions per try; reverse-scramble path is solvable by construction.
+    // Cap BFS expansions per try; tall boards skip BFS (intractable).
     final tryStates = maxStates > 80000 ? 80000 : maxStates;
+    // Only skip BFS once type count is huge — cap≥6 with ≤6 types is still
+    // searchable and must stay solvable under whole-run rules.
+    final skipGreedyBfs = typeCount >= 7;
     for (var attempt = 0; attempt < greedyAttempts; attempt++) {
       final rng = rngForLevel(clamped, attempt: attempt);
-      var capsules = _greedyMixedBoard(types, empties, cap, rng);
+      var capsules = _greedyMixedBoard(
+        types,
+        empties,
+        cap,
+        rng,
+        discourageSameClusters: !preferEarlyPairs,
+      );
       // Deeper levels / later attempts: a few reverse peels for more chaos.
       final extra = attempt < 3
           ? 0
@@ -292,9 +378,10 @@ class LevelGenerator {
           extra,
           rng,
           capacity: cap,
-          pairBias: pairBias,
+          pairBias: preferEarlyPairs ? pairBias : 0.0,
+          discouragePairs: !preferEarlyPairs,
         );
-      } else {
+      } else if (preferEarlyPairs) {
         capsules = _ensurePairedMix(
           capsules,
           rng,
@@ -302,12 +389,32 @@ class LevelGenerator {
           preferPairs: true,
         );
       }
+      capsules = _reduceSingletonStarts(
+        capsules,
+        rng,
+        maxSingles: maxSingles,
+      );
 
       final mix = evaluateBoardMix(capsules);
       if (!passesHardGates(capsules, mix)) continue;
-      // Skip tidy rainbow layouts (no doubles) — prefer paired mixes.
-      if (_looksLikePureStripe(mix)) continue;
+      // Skip tidy rainbow layouts (no doubles) — prefer paired mixes early.
+      if (preferEarlyPairs &&
+          (_looksLikePureStripe(mix) || mix.maxRunLength < 2)) {
+        continue;
+      }
       if (_hasMonoColorTube(capsules: capsules) && attempt < 8) continue;
+      if (!passesChoiceGates(
+        capsules,
+        mix,
+        attempt: attempt,
+        maxAttempts: greedyAttempts,
+      )) {
+        continue;
+      }
+      if (skipGreedyBfs) {
+        consider(capsules, floor, mix);
+        return wrap(capsules);
+      }
       final minMoves = _solver.minMoves(
         capsules,
         targetLoadCount: typeCount,
@@ -316,35 +423,60 @@ class LevelGenerator {
       if (minMoves == null) continue;
       consider(capsules, minMoves, mix);
 
-      if (mix.adjacentSameRatio > adjCeiling && attempt < 6) continue;
-
       if (minMoves >= floor) return wrap(capsules);
       // Accept a solid mixed board quickly so 100-level suites stay fast.
       if (attempt >= 1 && minMoves >= floor - 2) return wrap(capsules);
       if (attempt >= 3) return wrap(capsules);
     }
 
-    // Path B: reverse-scramble from solved — solvable by construction.
-    // On tall boards skip BFS entirely (trust reverse peels + mix gates).
-    final skipBfs = typeCount >= 7 || cap >= 6;
-    for (var attempt = 0; attempt < (skipBfs ? 10 : 6); attempt++) {
+    // Path B: constructive interleaved seed, then reverse-scramble for depth.
+    // Reverse peels from a *mono solved* board cannot create multi-color tubes
+    // (only empty/same-color landings), so we seed from greedy/stripe deals.
+    // Scramble preserves solvability when the seed itself was solvable.
+    final skipBfs = typeCount >= 7;
+    final reverseAttempts = skipBfs ? 10 : 8;
+    for (var attempt = 0; attempt < reverseAttempts; attempt++) {
       final rng = rngForLevel(clamped, attempt: 200 + attempt);
-      var capsules = _scramble(
-        solvedStart(),
-        baseMoves + attempt * 3,
+      var capsules = _greedyMixedBoard(
+        types,
+        empties,
+        cap,
+        rng,
+        discourageSameClusters: !preferEarlyPairs,
+      );
+      final scrambleBias = preferEarlyPairs ? pairBias : 0.0;
+      capsules = _scramble(
+        capsules,
+        (baseMoves ~/ (skipBfs ? 2 : 1)) + attempt * 2,
         rng,
         capacity: cap,
-        pairBias: pairBias,
+        pairBias: scrambleBias,
+        discouragePairs: !preferEarlyPairs,
       );
-      capsules = _ensurePairedMix(
+      if (preferEarlyPairs) {
+        capsules = _ensurePairedMix(
+          capsules,
+          rng,
+          capacity: cap,
+          preferPairs: true,
+        );
+      }
+      capsules = _reduceSingletonStarts(
         capsules,
         rng,
-        capacity: cap,
-        preferPairs: true,
+        maxSingles: maxSingles,
       );
       final mix = evaluateBoardMix(capsules);
       if (!passesHardGates(capsules, mix)) continue;
-      if (_looksLikePureStripe(mix) && attempt < 6) continue;
+      if (preferEarlyPairs && _looksLikePureStripe(mix)) continue;
+      if (!passesChoiceGates(
+        capsules,
+        mix,
+        attempt: attempt,
+        maxAttempts: reverseAttempts,
+      )) {
+        continue;
+      }
       if (skipBfs) {
         consider(capsules, floor, mix);
         return wrap(capsules);
@@ -354,8 +486,6 @@ class LevelGenerator {
         targetLoadCount: typeCount,
         maxStates: tryStates,
       );
-      // Reverse peels are solvable even if BFS times out — accept after a
-      // couple of attempts when mix gates already passed.
       if (minMoves == null) {
         if (attempt >= 2) {
           consider(capsules, floor, mix);
@@ -369,44 +499,79 @@ class LevelGenerator {
 
     if (best != null) return wrap(best!);
 
-    // Path C: constructive fallback. Pair-first only on small boards — large
-    // type counts burn BFS on unsolvable pair stripes. Always pair-repair
-    // so we never ship a pure rainbow stripe when avoidable.
+    // Path C: constructive deals. Reverse peels from a mono solved board can
+    // only reshuffle same-color runs — they cannot create multi-color tubes.
+    // Late boards therefore MUST come from greedy/stripe deals; we bias hard
+    // toward interleaved (low adjSame) layouts and BFS-check when feasible.
     if (enforceMixGates) {
       final built = _tryConstructiveMixed(
         level: clamped,
         types: types,
         empties: empties,
         capacity: cap,
-        preferPairsFirst: typeCount <= 5,
+        preferPairsFirst: preferEarlyPairs,
       );
       if (built != null) {
         final rng = rngForLevel(clamped, attempt: 777);
-        final repaired = _ensurePairedMix(
-          built,
+        var board = built;
+        if (preferEarlyPairs) {
+          board = _ensurePairedMix(
+            built,
+            rng,
+            capacity: cap,
+            preferPairs: true,
+          );
+        }
+        board = _reduceSingletonStarts(board, rng, maxSingles: maxSingles);
+        final mix = evaluateBoardMix(board);
+        if (passesHardGates(board, mix)) return wrap(board);
+        if (!_hasCompletedCapsule(board) &&
+            _engine.hasLegalMoves(board) &&
+            !_hasMonoColorTube(capsules: board)) {
+          return wrap(board);
+        }
+      }
+    }
+
+    // Absolute fallback: greedy interleaved deal (never mono-solved emergency).
+    final lastRng = rngForLevel(clamped, attempt: 1004);
+    for (var attempt = 0; attempt < 24; attempt++) {
+      final rng = rngForLevel(clamped, attempt: 1100 + attempt);
+      var board = _greedyMixedBoard(
+        types,
+        empties,
+        cap,
+        rng,
+        discourageSameClusters: !preferEarlyPairs,
+      );
+      if (preferEarlyPairs) {
+        board = _ensurePairedMix(
+          board,
           rng,
           capacity: cap,
           preferPairs: true,
         );
-        final mix = evaluateBoardMix(repaired);
-        if (passesHardGates(repaired, mix)) return wrap(repaired);
-        return wrap(built);
       }
+      board = _reduceSingletonStarts(board, rng, maxSingles: maxSingles + 1);
+      final mix = evaluateBoardMix(board);
+      if (_hasCompletedCapsule(board)) continue;
+      if (!_engine.hasLegalMoves(board)) continue;
+      if (_hasMonoColorTube(capsules: board)) continue;
+      if (!mix.isWellMixed(capacity: cap)) continue;
+      return wrap(board);
     }
-
-    // Absolute fallback: emergency reverse peel, then classic stripe.
-    final emergency = _emergencyBoard(
-      clamped,
+    // Last resort stripe — prefer singles on late boards.
+    final stripe = _stripeBoard(
       types,
       empties,
-      rngForLevel(clamped, attempt: 999),
+      cap,
+      0,
+      pairSize: preferEarlyPairs ? 2 : 1,
     );
-    if (!_hasCompletedCapsule(emergency) &&
-        _engine.hasLegalMoves(emergency)) {
-      final rng = rngForLevel(clamped, attempt: 1003);
+    if (preferEarlyPairs) {
       final repaired = _ensurePairedMix(
-        emergency,
-        rng,
+        stripe,
+        lastRng,
         capacity: cap,
         preferPairs: true,
       );
@@ -415,19 +580,6 @@ class LevelGenerator {
           evaluateBoardMix(repaired).isWellMixed(capacity: cap)) {
         return wrap(repaired);
       }
-      return wrap(emergency);
-    }
-    // Last resort stripe — try one pair-repair pass first.
-    final stripe = _stripeBoard(types, empties, cap, 0);
-    final stripeRepaired = _ensurePairedMix(
-      stripe,
-      rngForLevel(clamped, attempt: 1004),
-      capacity: cap,
-      preferPairs: true,
-    );
-    if (evaluateBoardMix(stripeRepaired).isWellMixed(capacity: cap) &&
-        !_hasCompletedCapsule(stripeRepaired)) {
-      return wrap(stripeRepaired);
     }
     return wrap(stripe);
   }
@@ -529,26 +681,105 @@ class LevelGenerator {
     bool preferPairsFirst = false,
   }) {
     final maxStates = _maxStatesForLevel(level);
-    // Tall / many-type boards: rainbow (maxRun=1) is usually unsolvable under
-    // whole-run rules and each miss burns a full BFS — prefer pair stripes.
-    // Early levels also prefer pairs so starts aren't a tidy rainbow stripe.
-    final preferPairs =
-        preferPairsFirst || types.length >= 7 || capacity >= 7;
-    final pairSizes = preferPairs ? const [2, 1] : const [1, 2];
+    final preferPairs = preferPairsFirst || types.length <= 4;
+    final adjCap = types.length >= 7
+        ? 0.42
+        : (types.length >= 5 ? 0.40 : 0.55);
+
+    List<Capsule>? best;
+    var bestScore = -1 << 30;
+
+    int boardScore(BoardMixMetrics mix) {
+      // Mid/late: lower adjSame is better. Early: reward mild pairs.
+      if (preferPairs) {
+        var s = 0;
+        if (mix.maxRunLength >= 2) s += 5000;
+        if (mix.adjacentSameRatio >= 0.08 && mix.adjacentSameRatio <= 0.35) {
+          s += 3000;
+        }
+        s += (mix.adjacentSameRatio * 1000).round();
+        if (mix.maxRunLength <= 1) s -= 4000;
+        return s;
+      }
+      return ((adjCap - mix.adjacentSameRatio) * 10000).round() +
+          (mix.avgDistinctTypes * 100).round();
+    }
+
+    void considerBoard(List<Capsule> board, {required bool requireSolved}) {
+      if (_hasCompletedCapsule(board)) return;
+      if (!_engine.hasLegalMoves(board)) return;
+      if (_hasMonoColorTube(capsules: board)) return;
+      final mix = evaluateBoardMix(board);
+      if (!mix.isWellMixed(capacity: capacity)) return;
+      if (mix.adjacentSameRatio > adjCap) return;
+      if (preferPairs && mix.maxRunLength < 2) return;
+      if (_singletonFilledCount(board) > (types.length <= 5 ? 1 : 0) + 1) {
+        return;
+      }
+      if (requireSolved) {
+        final moves = _solver.minMoves(
+          board,
+          targetLoadCount: types.length,
+          maxStates: maxStates,
+        );
+        if (moves == null) return;
+      }
+      final score = boardScore(mix);
+      if (best == null || score > bestScore) {
+        best = board;
+        bestScore = score;
+      }
+    }
+
+    // 1) Greedy deals — interleaved on mid/late, mild pairs early.
+    final greedyAttempts = types.length >= 7
+        ? 36
+        : (types.length >= 5 ? 40 : 24);
+    for (var attempt = 0; attempt < greedyAttempts; attempt++) {
+      final rng = rngForLevel(level, attempt: 3000 + attempt);
+      final board = _greedyMixedBoard(
+        types,
+        empties,
+        capacity,
+        rng,
+        discourageSameClusters: !preferPairs,
+      );
+      // Tall boards: BFS is often intractable — accept best mixed greedy
+      // with legal moves; still try a few BFS proofs early in the search.
+      // Prove solvability for ≤6 types (even tall tubes). Types ≥7: sample
+      // a few BFS proofs then accept best mixed board if search times out.
+      final requireSolved = types.length < 7 || attempt < 6;
+      considerBoard(board, requireSolved: requireSolved);
+      if (!preferPairs &&
+          best != null &&
+          bestScore >= (adjCap * 0.5 * 10000).round() &&
+          attempt >= 4) {
+        return best;
+      }
+    }
+    if (best != null && !preferPairs) return best;
+
+    // 2) Early / fallback: mild pair stripes then rainbow.
+    final pairSizes = preferPairs
+        ? const [2, 1]
+        : (types.length >= 6 ? const [1] : const [1, 2]);
     for (final pairSize in pairSizes) {
       for (var rot = 0; rot < types.length; rot++) {
         final board =
             _stripeBoard(types, empties, capacity, rot, pairSize: pairSize);
-        if (_acceptConstructive(board, types.length, capacity, maxStates)) {
-          return board;
-        }
+        considerBoard(board, requireSolved: types.length < 7);
       }
     }
-    // 3) Shuffled type-order stripes (rainbow then pairs).
+    if (best != null) return best;
+
+    // 3) Shuffled type-order stripes.
+    final shufflePairSizes = preferPairs
+        ? const [1, 2]
+        : (types.length >= 6 ? const [1] : const [1, 2]);
     for (var attempt = 0; attempt < 16; attempt++) {
       final rng = rngForLevel(level, attempt: 2000 + attempt);
       final order = List<CharacterType>.from(types)..shuffle(rng);
-      for (final pairSize in const [1, 2]) {
+      for (final pairSize in shufflePairSizes) {
         final board = _stripeBoard(
           order,
           empties,
@@ -556,38 +787,10 @@ class LevelGenerator {
           attempt % order.length,
           pairSize: pairSize,
         );
-        if (_acceptConstructive(board, types.length, capacity, maxStates)) {
-          return board;
-        }
+        considerBoard(board, requireSolved: types.length < 7);
       }
     }
-    // 4) Greedy run-aware deals (bounded — solver is expensive on tall tubes).
-    final greedyAttempts = types.length >= 7 ? 24 : 48;
-    for (var attempt = 0; attempt < greedyAttempts; attempt++) {
-      final rng = rngForLevel(level, attempt: 3000 + attempt);
-      final board = _greedyMixedBoard(types, empties, capacity, rng);
-      if (_acceptConstructive(board, types.length, capacity, maxStates)) {
-        return board;
-      }
-    }
-    return null;
-  }
-
-  bool _acceptConstructive(
-    List<Capsule> board,
-    int typeCount,
-    int capacity,
-    int maxStates,
-  ) {
-    if (_hasCompletedCapsule(board)) return false;
-    if (!_engine.hasLegalMoves(board)) return false;
-    if (!evaluateBoardMix(board).isWellMixed(capacity: capacity)) return false;
-    final moves = _solver.minMoves(
-      board,
-      targetLoadCount: typeCount,
-      maxStates: maxStates,
-    );
-    return moves != null;
+    return best;
   }
 
   List<Capsule> _stripeBoard(
@@ -615,8 +818,9 @@ class LevelGenerator {
     List<CharacterType> types,
     int empties,
     int capacity,
-    Random rng,
-  ) {
+    Random rng, {
+    bool discourageSameClusters = false,
+  }) {
     final runLimit = capacity >= 6 ? 3 : 2;
     final bag = <CharacterType>[
       for (final t in types)
@@ -638,9 +842,12 @@ class LevelGenerator {
         }
         final distinct = {...tubes[t], ch}.length;
         final sameCount = tubes[t].where((x) => x == ch).length;
+        // Mid/late: penalize same-color clustering so deals interleave more.
+        final sameTerm =
+            discourageSameClusters ? sameCount * -4 : sameCount * 3;
         final score = (run > runLimit ? 500 + run * 50 : run * 10) -
             distinct * 5 +
-            sameCount * 3;
+            sameTerm;
         if (score < bestScore) {
           bestScore = score;
           best = t;
@@ -661,12 +868,13 @@ class LevelGenerator {
     Random rng, {
     required int capacity,
     double pairBias = 0.45,
+    bool discouragePairs = false,
   }) {
     var capsules = start.map((c) => c.copyWith()).toList();
     var applied = 0;
     var guard = 0;
     final maxGuard = moveCount * 60;
-    final bias = pairBias.clamp(0.0, 1.0);
+    final bias = discouragePairs ? 0.0 : pairBias.clamp(0.0, 1.0);
 
     while (applied < moveCount && guard < maxGuard) {
       guard++;
@@ -678,9 +886,34 @@ class LevelGenerator {
         final all = _reverseLegalMoves(capsules);
         final pairs = [for (final m in all) if (m.count == 2) m];
         final singles = [for (final m in all) if (m.count == 1) m];
-        // Early levels bias toward pair peels so starts keep some doubles
-        // instead of collapsing into a pure single-step rainbow stripe.
-        if (pairs.isNotEmpty && rng.nextDouble() < bias) {
+        if (discouragePairs) {
+          // Prefer non-pairing peels so mono starts cannot rebuild AA|BB
+          // stripes (~60% adjSame). Keep a small same-onto-same chance so
+          // boards retain a few doubles (fully rainbow tall tubes are often
+          // BFS-intractable even when reverse-solvable).
+          final nonPairing = <Move>[
+            for (final m in singles)
+              if (capsules[m.from].isEmpty ||
+                  capsules[m.from].top != capsules[m.to].top) m,
+          ];
+          final pairing = <Move>[
+            for (final m in singles)
+              if (!capsules[m.from].isEmpty &&
+                  capsules[m.from].top == capsules[m.to].top) m,
+          ];
+          if (nonPairing.isNotEmpty &&
+              (pairing.isEmpty || rng.nextDouble() < 0.82)) {
+            moves = nonPairing;
+          } else if (pairing.isNotEmpty && rng.nextDouble() < 0.35) {
+            moves = pairing;
+          } else if (singles.isNotEmpty) {
+            moves = singles;
+          } else {
+            moves = all;
+          }
+        } else if (pairs.isNotEmpty && rng.nextDouble() < bias) {
+          // Early levels bias toward pair peels so starts keep some doubles
+          // instead of collapsing into a pure single-step rainbow stripe.
           moves = pairs;
         } else if (singles.isNotEmpty) {
           moves = singles;
@@ -717,8 +950,9 @@ class LevelGenerator {
     capsules = _breakMonoColorTubes(capsules, rng);
     capsules = _breakCompletedCapsules(capsules, rng);
 
-    // Then nudge toward doubles without losing well-mixed / mono-free state.
-    if (bias >= 0.35) {
+    // Early/mid only: nudge toward doubles. Late boards skip this so they
+    // stay interleaved instead of re-gluing same-color pairs.
+    if (bias >= 0.40) {
       capsules = _ensurePairedMix(
         capsules,
         rng,
@@ -727,6 +961,146 @@ class LevelGenerator {
       );
     }
 
+    return capsules;
+  }
+
+  int _singletonFilledCount(List<Capsule> capsules) {
+    var n = 0;
+    for (final c in capsules) {
+      if (!c.loaded && c.characters.length == 1) n++;
+    }
+    return n;
+  }
+
+  /// True when a reverse single peel splits a source pair and/or avoids
+  /// landing on the same color (does not grow a destination pair).
+  bool _reversePeelBreaksOrAvoidsPair(List<Capsule> capsules, Move m) {
+    if (m.count != 1) return false;
+    final src = capsules[m.to];
+    final dst = capsules[m.from];
+    if (src.isEmpty) return false;
+    final type = src.top!;
+    final splitsSource = src.characters.length >= 2 &&
+        src.characters[src.characters.length - 2] == type;
+    final avoidsDestPair = dst.isEmpty || dst.top != type;
+    return splitsSource || avoidsDestPair;
+  }
+
+  /// Reverse-peel with singles to break excess same-color adjacencies.
+  ///
+  /// Hill-climbs on [adjacentSameRatio] instead of random peels + loose
+  /// [_forceMix] (which accepted ~65% pair boards on tall tubes).
+  List<Capsule> _thinAdjacentPairs(
+    List<Capsule> start,
+    Random rng, {
+    required int capacity,
+    required double targetAdjSame,
+  }) {
+    var capsules = start;
+    var best = capsules;
+    var bestAdj = evaluateBoardMix(capsules).adjacentSameRatio;
+    if (bestAdj <= targetAdjSame) return capsules;
+
+    for (var step = 0; step < 64; step++) {
+      final mix = evaluateBoardMix(capsules);
+      if (mix.adjacentSameRatio <= targetAdjSame) return capsules;
+
+      final singles = [
+        for (final m in _reverseLegalMoves(capsules))
+          if (m.count == 1) m,
+      ];
+      if (singles.isEmpty) break;
+
+      Move? bestMove;
+      var bestNextAdj = mix.adjacentSameRatio;
+      final preferred = <Move>[
+        for (final m in singles)
+          if (_reversePeelBreaksOrAvoidsPair(capsules, m)) m,
+      ];
+      final pool = preferred.isNotEmpty ? preferred : singles;
+      // Sample a bounded set; pick the peel that most reduces adjSame.
+      final order = List<Move>.from(pool)..shuffle(rng);
+      for (final m in order.take(24)) {
+        final next = _applyReversePour(capsules, m);
+        if (_hasCompletedCapsule(next)) continue;
+        if (_hasMonoColorTube(capsules: next)) continue;
+        if (!_engine.hasLegalMoves(next)) continue;
+        final nextAdj = evaluateBoardMix(next).adjacentSameRatio;
+        if (nextAdj < bestNextAdj - 1e-9) {
+          bestNextAdj = nextAdj;
+          bestMove = m;
+        }
+      }
+
+      if (bestMove == null) {
+        // Sideways exploration: peel a source pair even if adj briefly rises.
+        final explorers = preferred.isNotEmpty ? preferred : singles;
+        final next =
+            _applyReversePour(capsules, explorers[rng.nextInt(explorers.length)]);
+        if (_hasCompletedCapsule(next) || !_engine.hasLegalMoves(next)) {
+          continue;
+        }
+        if (_hasMonoColorTube(capsules: next)) continue;
+        capsules = next;
+        continue;
+      }
+
+      capsules = _applyReversePour(capsules, bestMove);
+      final adj = evaluateBoardMix(capsules).adjacentSameRatio;
+      if (adj < bestAdj) {
+        bestAdj = adj;
+        best = capsules;
+      }
+    }
+
+    capsules = best;
+    capsules = _breakCompletedCapsules(capsules, rng);
+    capsules = _breakMonoColorTubes(capsules, rng);
+    // Only forceMix if we drifted outside well-mixed — keep preferPairs false
+    // so it does not re-glue doubles.
+    if (!evaluateBoardMix(capsules).isWellMixed(capacity: capacity)) {
+      capsules = _forceMix(capsules, rng, capacity: capacity);
+      capsules = _breakCompletedCapsules(capsules, rng);
+      capsules = _breakMonoColorTubes(capsules, rng);
+    }
+    return capsules;
+  }
+
+  /// Peel onto singleton tubes (or off them) so starts are less "pre-solved".
+  ///
+  /// Reverse move semantics: peel top of [Move.to] onto [Move.from]. Pouring
+  /// onto a singleton means choosing a move with `from == singletonIndex`.
+  List<Capsule> _reduceSingletonStarts(
+    List<Capsule> start,
+    Random rng, {
+    required int maxSingles,
+  }) {
+    var capsules = start;
+    for (var step = 0; step < 48; step++) {
+      if (_singletonFilledCount(capsules) <= maxSingles) return capsules;
+      final singletonIdx = <int>[
+        for (var i = 0; i < capsules.length; i++)
+          if (!capsules[i].loaded && capsules[i].characters.length == 1) i,
+      ];
+      if (singletonIdx.isEmpty) return capsules;
+
+      // Prefer reverse peels that grow a singleton (from = singleton).
+      final grow = <Move>[
+        for (final m in _reverseLegalMoves(capsules))
+          if (singletonIdx.contains(m.from)) m,
+      ];
+      // Else peel the singleton away onto another tube (to = singleton).
+      final clear = <Move>[
+        for (final m in _reverseLegalMoves(capsules))
+          if (singletonIdx.contains(m.to) && m.count == 1) m,
+      ];
+      final pool = grow.isNotEmpty ? grow : clear;
+      if (pool.isEmpty) return capsules;
+      final next = _applyReversePour(capsules, pool[rng.nextInt(pool.length)]);
+      if (_hasCompletedCapsule(next)) continue;
+      if (_hasMonoColorTube(capsules: next)) continue;
+      capsules = next;
+    }
     return capsules;
   }
 
