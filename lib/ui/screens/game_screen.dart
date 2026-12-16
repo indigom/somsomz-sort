@@ -415,7 +415,7 @@ class _PlayfieldState extends State<_Playfield> {
               child: CraneOverlay(
                 fieldSize: fieldSize,
                 capsuleWidth: metrics.capsuleWidth,
-                art: CraneArt.placeholder,
+                art: CraneArt.bundled,
                 haulKey: loadFx != null &&
                         loadFx.phase == CapsuleLoadPhase.hauling
                     ? identityHashCode(loadFx)

@@ -80,8 +80,12 @@ class _CraneOverlayState extends State<CraneOverlay>
   @override
   void initState() {
     super.initState();
-    _scaledArt =
-        widget.art.scaledBy(CraneArt.scaleForCapsuleWidth(widget.capsuleWidth));
+    _scaledArt = widget.art.scaledBy(
+      CraneArt.scaleForCapsuleWidth(
+        widget.capsuleWidth,
+        baseClawWidth: widget.art.clawLogicalSize.width,
+      ),
+    );
     _controller = AnimationController(
       vsync: this,
       duration: CraneTimeline.total,
@@ -96,8 +100,12 @@ class _CraneOverlayState extends State<CraneOverlay>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.capsuleWidth != widget.capsuleWidth ||
         oldWidget.art != widget.art) {
-      _scaledArt = widget.art
-          .scaledBy(CraneArt.scaleForCapsuleWidth(widget.capsuleWidth));
+      _scaledArt = widget.art.scaledBy(
+        CraneArt.scaleForCapsuleWidth(
+          widget.capsuleWidth,
+          baseClawWidth: widget.art.clawLogicalSize.width,
+        ),
+      );
     }
     // Restart only when the haul *identity* changes — not when the parent
     // rebuilds with a freshly allocated [CraneHaulJob] for the same FX.
@@ -236,6 +244,7 @@ class _CraneOverlayState extends State<CraneOverlay>
                     drawCable: art.cableAsset == null,
                     clawSpreadScale: CraneArt.scaleForCapsuleWidth(
                       widget.capsuleWidth,
+                      baseClawWidth: widget.art.clawLogicalSize.width,
                     ),
                   ),
                 ),

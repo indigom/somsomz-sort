@@ -23,7 +23,7 @@ import 'package:flutter/material.dart';
 /// **Capsule sizing:** Capsule tubes scale with level density / screen size.
 /// Use [scaleForCapsuleWidth] + [scaledBy] so the closed tongs visually span
 /// about the capsule width (draw claw ~1.15× capsule width). Base
-/// [clawLogicalSize] is authored around a ~48–56px-wide tube.
+/// [clawLogicalSize] is authored for capsule haul (~104×88 @1x).
 class CraneArt {
   const CraneArt({
     this.railAsset,
@@ -33,7 +33,7 @@ class CraneArt {
     this.cableAsset,
     this.railLogicalSize = const Size(320, 12),
     this.trolleyLogicalSize = const Size(44, 24),
-    this.clawLogicalSize = const Size(56, 48),
+    this.clawLogicalSize = const Size(104, 88),
     this.cableLogicalWidth = 6,
     this.trolleyCableAttach = const Offset(0.5, 1.0),
     this.clawCableAttach = const Offset(0.5, 0.12),
@@ -89,23 +89,23 @@ class CraneArt {
   /// Default vector placeholder (no raster files required).
   static const CraneArt placeholder = CraneArt();
 
-  /// Raster pack paths — use after files exist under `assets/crane/`.
+  /// Claw rasters under `assets/crane/` (rail / trolley stay vector until art
+  /// lands — leave those asset paths null so [CranePainter] draws them).
   static const CraneArt bundled = CraneArt(
-    railAsset: 'assets/crane/rail.png',
-    trolleyAsset: 'assets/crane/trolley.png',
     clawOpenAsset: 'assets/crane/claw_open.png',
     clawClosedAsset: 'assets/crane/claw_closed.png',
+    clawLogicalSize: Size(104, 88),
   );
 
   /// Scale factor so claw width ≈ [capsuleWidth] × 1.15.
   ///
-  /// Art note: author open/closed claws on a square canvas whose **inner tong
+  /// Art note: author open/closed claws on a shared canvas whose **inner tong
   /// span when closed** matches the tube width at scale 1.0 against
-  /// [clawLogicalSize] (default 56×48). Screens/levels that shrink tubes
+  /// [clawLogicalSize] (default 104×88). Screens/levels that shrink tubes
   /// automatically get a smaller claw via this helper.
   static double scaleForCapsuleWidth(
     double capsuleWidth, {
-    double baseClawWidth = 56,
+    double baseClawWidth = 104,
     double spanFactor = 1.15,
   }) {
     if (baseClawWidth <= 0) return 1;
