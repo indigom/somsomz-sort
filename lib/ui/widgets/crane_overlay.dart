@@ -74,10 +74,10 @@ class _CraneOverlayState extends State<CraneOverlay>
   bool _completed = false;
 
   Offset get _home => Offset(widget.fieldSize.width * 0.42, 0);
-  // Raised toward the HUD (~36px) so the larger claw clears the top row.
-  // Overlap with undo/restart chips is acceptable for now.
-  static const double _railY = -26.0;
-  static const double _retractedY = -8.0;
+  // Raised toward the HUD (~46px total: prior ~36px + 10px) so the larger
+  // claw clears the top row. Overlap with undo/restart chips is OK for now.
+  static const double _railY = -36.0;
+  static const double _retractedY = -18.0;
 
   @override
   void initState() {
