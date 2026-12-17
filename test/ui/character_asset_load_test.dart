@@ -8,10 +8,14 @@ import 'package:magic_sort/ui/widgets/character_widget.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('all character idle/smile asset bytes load', () async {
+  test('all character idle/smile/surprise asset bytes load', () async {
     for (final type in CharacterType.values) {
       final art = CharacterArt.of(type);
-      for (final path in [art.assetPath!, art.smileAssetPath!]) {
+      for (final path in [
+        art.assetPath!,
+        art.smileAssetPath!,
+        art.surpriseAssetPath!,
+      ]) {
         final data = await rootBundle.load(path);
         expect(data.lengthInBytes, greaterThan(1000), reason: path);
       }
@@ -32,6 +36,7 @@ void main() {
               for (final type in CharacterType.values) ...[
                 CharacterWidget(type: type, size: 48),
                 CharacterWidget(type: type, size: 48, smiling: true),
+                CharacterWidget(type: type, size: 48, surprised: true),
               ],
             ],
           ),

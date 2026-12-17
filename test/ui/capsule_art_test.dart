@@ -30,13 +30,15 @@ void main() {
     expect(RocketArt.placeholder.hasFlameArt, isFalse);
   });
 
-  test('CharacterArt bundles idle + smile raster for every type', () {
+  test('CharacterArt bundles idle + smile + surprise raster for every type', () {
     for (final type in CharacterType.values) {
       final art = CharacterArt.of(type);
       expect(art.hasRasterArt, isTrue);
       expect(art.assetPath, CharacterArt.suggestedIdlePath(type));
       expect(art.smileAssetPath, CharacterArt.suggestedSmilePath(type));
+      expect(art.surpriseAssetPath, CharacterArt.suggestedSurprisePath(type));
       expect(art.smileEmoji, isNotEmpty);
+      expect(art.surpriseEmoji, isNotEmpty);
       expect(art.primary, isNot(equals(art.secondary)));
     }
   });

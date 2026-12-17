@@ -315,7 +315,8 @@ class _CraneOverlayState extends State<CraneOverlay>
                     child: CapsuleWidget(
                       capsule: haul.capsule,
                       selected: false,
-                      activated: true,
+                      // Haul transit: shocked faces (idle again after drop).
+                      surprised: true,
                       width: cargoW,
                       height: cargoH,
                       characterSize: haul.characterSize * cargoScale,

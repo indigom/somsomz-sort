@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../game/models/character_type.dart';
 
-/// Visual mapping for characters (idle + smile raster art).
+/// Visual mapping for characters (idle + smile + surprise raster art).
 ///
 /// Hat-art mapping (source `char{N}-{idle,smile}.png`, stronger-color v2):
 /// - aqua ← char2 mint-teal hat
@@ -14,13 +14,15 @@ import '../../game/models/character_type.dart';
 /// - rose ← char3 pink hat
 /// - mint ← char1 leopard-beige hat
 ///
+/// Surprise faces (`*_surprise.png`) show while the crane hauls that capsule.
+///
 /// [primary]/[secondary] track hat colors so glow/markers stay distinguishable.
 ///
 /// Bump [rasterArtRevision] whenever bundled PNG bytes change so web builds
 /// mint a new AssetManifest / service-worker hash and drop stale faces.
 class CharacterArt {
-  /// Raster pack revision (v2 = stronger-color hats).
-  static const int rasterArtRevision = 2;
+  /// Raster pack revision (v3 = surprise / shocked faces for crane haul).
+  static const int rasterArtRevision = 3;
   const CharacterArt({
     required this.emoji,
     required this.primary,
@@ -29,6 +31,8 @@ class CharacterArt {
     this.assetPath,
     this.smileEmoji = '😄',
     this.smileAssetPath,
+    this.surpriseEmoji = '😲',
+    this.surpriseAssetPath,
   });
 
   final String emoji;
@@ -45,7 +49,14 @@ class CharacterArt {
   /// Smiling face art, e.g. `assets/characters/aqua_smile.png`.
   final String? smileAssetPath;
 
-  bool get hasRasterArt => assetPath != null || smileAssetPath != null;
+  /// Placeholder surprise glyph when [surpriseAssetPath] is null.
+  final String surpriseEmoji;
+
+  /// Shocked face while crane-hauling, e.g. `assets/characters/aqua_surprise.png`.
+  final String? surpriseAssetPath;
+
+  bool get hasRasterArt =>
+      assetPath != null || smileAssetPath != null || surpriseAssetPath != null;
 
   static const Map<CharacterType, CharacterArt> catalog = {
     CharacterType.aqua: CharacterArt(
@@ -57,6 +68,7 @@ class CharacterArt {
       labelKo: '아쿠아',
       assetPath: 'assets/characters/aqua.png',
       smileAssetPath: 'assets/characters/aqua_smile.png',
+      surpriseAssetPath: 'assets/characters/aqua_surprise.png',
     ),
     CharacterType.coral: CharacterArt(
       emoji: '🚀',
@@ -67,6 +79,7 @@ class CharacterArt {
       labelKo: '코랄',
       assetPath: 'assets/characters/coral.png',
       smileAssetPath: 'assets/characters/coral_smile.png',
+      surpriseAssetPath: 'assets/characters/coral_surprise.png',
     ),
     CharacterType.lime: CharacterArt(
       emoji: '🛸',
@@ -77,6 +90,7 @@ class CharacterArt {
       labelKo: '라임',
       assetPath: 'assets/characters/lime.png',
       smileAssetPath: 'assets/characters/lime_smile.png',
+      surpriseAssetPath: 'assets/characters/lime_surprise.png',
     ),
     CharacterType.violet: CharacterArt(
       emoji: '👾',
@@ -87,6 +101,7 @@ class CharacterArt {
       labelKo: '바이올렛',
       assetPath: 'assets/characters/violet.png',
       smileAssetPath: 'assets/characters/violet_smile.png',
+      surpriseAssetPath: 'assets/characters/violet_surprise.png',
     ),
     CharacterType.amber: CharacterArt(
       emoji: '⭐',
@@ -97,6 +112,7 @@ class CharacterArt {
       labelKo: '앰버',
       assetPath: 'assets/characters/amber.png',
       smileAssetPath: 'assets/characters/amber_smile.png',
+      surpriseAssetPath: 'assets/characters/amber_surprise.png',
     ),
     CharacterType.sky: CharacterArt(
       emoji: '🌙',
@@ -107,6 +123,7 @@ class CharacterArt {
       labelKo: '스카이',
       assetPath: 'assets/characters/sky.png',
       smileAssetPath: 'assets/characters/sky_smile.png',
+      surpriseAssetPath: 'assets/characters/sky_surprise.png',
     ),
     CharacterType.rose: CharacterArt(
       emoji: '🪐',
@@ -117,6 +134,7 @@ class CharacterArt {
       labelKo: '로즈',
       assetPath: 'assets/characters/rose.png',
       smileAssetPath: 'assets/characters/rose_smile.png',
+      surpriseAssetPath: 'assets/characters/rose_surprise.png',
     ),
     CharacterType.mint: CharacterArt(
       emoji: '☄️',
@@ -127,15 +145,17 @@ class CharacterArt {
       labelKo: '민트',
       assetPath: 'assets/characters/mint.png',
       smileAssetPath: 'assets/characters/mint_smile.png',
+      surpriseAssetPath: 'assets/characters/mint_surprise.png',
     ),
   };
 
-  /// All idle + smile asset paths (for startup precache).
+  /// All idle + smile + surprise asset paths (for startup precache).
   static List<String> get allAssetPaths {
     final out = <String>[];
     for (final art in catalog.values) {
       if (art.assetPath != null) out.add(art.assetPath!);
       if (art.smileAssetPath != null) out.add(art.smileAssetPath!);
+      if (art.surpriseAssetPath != null) out.add(art.surpriseAssetPath!);
     }
     return out;
   }
@@ -146,6 +166,9 @@ class CharacterArt {
 
   static String suggestedSmilePath(CharacterType type) =>
       'assets/characters/${type.name}_smile.png';
+
+  static String suggestedSurprisePath(CharacterType type) =>
+      'assets/characters/${type.name}_surprise.png';
 
   static CharacterArt of(CharacterType type) => catalog[type]!;
 }
