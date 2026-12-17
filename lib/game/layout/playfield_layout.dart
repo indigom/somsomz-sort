@@ -44,6 +44,11 @@ PlayfieldSplit computePlayfieldSplit({
   );
 }
 
+/// Visual scale of the rocket face relative to the prior full-panel fit.
+///
+/// Applied in [computeRocketFaceSize] so hatch / launch / flame stay locked.
+const double rocketFaceDisplayScale = 0.75;
+
 /// Logical size of the front-facing rocket art inside the panel.
 ///
 /// [aspectWH] is width/height of the art canvas (bundled front+flame ≈ 0.59).
@@ -51,12 +56,14 @@ SizeLike computeRocketFaceSize({
   required double panelWidth,
   required double panelHeight,
   double aspectWH = 96 / 163,
+  double displayScale = rocketFaceDisplayScale,
 }) {
   final safeAspect = aspectWH <= 0 ? 0.59 : aspectWH;
+  final scale = displayScale.clamp(0.2, 1.5);
   final w = (panelWidth * 0.95).clamp(72.0, 140.0);
   // Taller face so the full rocket+flame canvas reads large in the column.
   final h = (w / safeAspect).clamp(96.0, panelHeight * 0.72);
-  return SizeLike(w, h);
+  return SizeLike(w * scale, h * scale);
 }
 
 class SizeLike {
