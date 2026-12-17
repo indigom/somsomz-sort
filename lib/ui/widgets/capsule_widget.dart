@@ -42,7 +42,8 @@ class CapsuleWidget extends StatelessWidget {
   /// Completed capsule celebrating (glow + smiling faces). No checkmark.
   final bool activated;
 
-  /// Crane-hauled cargo: characters show surprise faces (not smile).
+  /// Shocked faces while this capsule is selected and/or crane-hauled.
+  /// Wins over celebrate smile when both would apply.
   final bool surprised;
 
   /// Short illegal-target feedback (shake + red flash).

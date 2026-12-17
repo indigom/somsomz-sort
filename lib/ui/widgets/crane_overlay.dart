@@ -335,7 +335,7 @@ class _CraneOverlayState extends State<CraneOverlay>
                       // Cargo must not stay on celebrate/smile — complete
                       // snapshots would otherwise keep activated faces.
                       activated: false,
-                      // Haul transit: shocked faces (idle again after drop).
+                      // Haul transit: keep shocked faces (same as selection).
                       surprised: true,
                       width: cargoW,
                       height: cargoH,

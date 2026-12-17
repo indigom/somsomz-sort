@@ -14,15 +14,16 @@ import '../../game/models/character_type.dart';
 /// - rose ← char3 pink hat
 /// - mint ← char1 leopard-beige hat
 ///
-/// Surprise faces (`*_surprise.png`) show while the crane hauls that capsule.
+/// Surprise faces (`*_surprise.png`) show while a capsule is selected
+/// (tap) and while the crane hauls it; idle returns on deselect / after drop.
 ///
 /// [primary]/[secondary] track hat colors so glow/markers stay distinguishable.
 ///
 /// Bump [rasterArtRevision] whenever bundled PNG bytes change so web builds
 /// mint a new AssetManifest / service-worker hash and drop stale faces.
 class CharacterArt {
-  /// Raster pack revision (v5 = visible haul surprise + SW cache bust).
-  static const int rasterArtRevision = 5;
+  /// Raster pack revision (v6 = surprise on selection + haul).
+  static const int rasterArtRevision = 6;
   const CharacterArt({
     required this.emoji,
     required this.primary,
