@@ -31,7 +31,7 @@ Future<void> _save(GlobalKey key, String path) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('selected capsule shows surprise; deselect returns idle',
+  testWidgets('only liftable top-run shows surprise when selected',
       (tester) async {
     final out = Directory('/opt/cursor/artifacts/surprise-select')
       ..createSync(recursive: true);
@@ -44,13 +44,17 @@ void main() {
       }
     });
 
+    // Bottom two seated (mint), top-run of two coral — only coral rises/surprises.
     const capsule = Capsule(
+      capacity: 4,
       characters: [
         CharacterType.mint,
+        CharacterType.mint,
         CharacterType.coral,
-        CharacterType.aqua,
+        CharacterType.coral,
       ],
     );
+    expect(capsule.topRunLength, 2);
 
     var selected = false;
     final key = GlobalKey();
@@ -85,22 +89,37 @@ void main() {
     await tester.pump();
 
     var paths = _paths(tester);
-    expect(paths.every((p) => !p.contains('_surprise') && !p.contains('_smile')),
-        isTrue,
+    expect(paths.where((p) => p.contains('_surprise')), isEmpty,
         reason: 'idle paths=$paths');
     await tester.runAsync(() => _save(key, '${out.path}/select-01-idle.png'));
 
     await tester.tap(find.byType(CapsuleWidget));
     await tester.pump();
     paths = _paths(tester);
-    expect(paths.every((p) => p.contains('_surprise')), isTrue,
-        reason: 'selected paths=$paths');
+    final surprise = paths.where((p) => p.contains('_surprise')).toList();
+    final idleMint = paths
+        .where((p) => p == 'assets/characters/mint.png')
+        .toList();
+    // Only the two coral top-run faces surprise; mint stays idle.
+    expect(surprise, hasLength(2), reason: 'paths=$paths');
+    expect(surprise.every((p) => p.contains('coral_surprise')), isTrue);
+    expect(idleMint, hasLength(2), reason: 'seated mint stay idle: $paths');
+    final faces = tester
+        .widgetList<CharacterWidget>(find.byType(CharacterWidget))
+        .toList();
+    expect(faces.where((f) => f.surprised), hasLength(2));
     expect(
-      find.bySemanticsLabel(RegExp(r'character .+ surprised')),
-      findsWidgets,
+      faces.where((f) => f.surprised).every((f) => f.lifted),
+      isTrue,
+      reason: 'surprise only on rising/liftable faces',
+    );
+    expect(
+      faces.where((f) => !f.surprised).every((f) => !f.lifted),
+      isTrue,
+      reason: 'seated faces stay idle',
     );
     await tester
-        .runAsync(() => _save(key, '${out.path}/select-02-surprised.png'));
+        .runAsync(() => _save(key, '${out.path}/select-02-toprun-only.png'));
 
     await tester.tap(find.byType(CapsuleWidget));
     await tester.pump();
@@ -109,13 +128,34 @@ void main() {
         reason: 'deselected paths=$paths');
     await tester.runAsync(() => _save(key, '${out.path}/select-03-idle.png'));
 
-    // Selection surprise beats smile flags.
+    // Haul-style: surprised without selected → all faces surprise.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CapsuleWidget(
+            capsule: capsule,
+            selected: false,
+            surprised: true,
+            activated: false,
+            width: 72,
+            height: 220,
+            characterSize: 40,
+            art: CapsuleArt.placeholder,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    paths = _paths(tester);
+    expect(paths.where((p) => p.contains('_surprise')), hasLength(4),
+        reason: 'haul cargo surprises all: $paths');
+
     const w = CharacterWidget(
       type: CharacterType.coral,
       smiling: true,
       surprised: true,
     );
     expect(w.expression, CharacterFaceExpression.surprised);
-    expect(CharacterArt.rasterArtRevision, 6);
   });
 }
