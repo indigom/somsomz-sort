@@ -76,7 +76,9 @@ class CapsuleWidget extends StatelessWidget {
       return SizedBox(width: width, height: height);
     }
 
-    final showActivated = activated || capsule.isComplete;
+    // Surprise haul wins over complete-celebrate. Otherwise a complete
+    // snapshot (crane cargo) would keep smile/activated faces forever.
+    final showActivated = !surprised && (activated || capsule.isComplete);
     final asset = showActivated ? art.activatedAsset : art.idleAsset;
     final topRun = capsule.topRunLength;
     final borderColor = showActivated
@@ -216,7 +218,7 @@ class CapsuleWidget extends StatelessWidget {
                                     capsule.isInTopRun(i) &&
                                     topRun > 1,
                                 sticky: capsule.sticksToAbove(i),
-                                smiling: showActivated && !surprised,
+                                smiling: showActivated,
                                 surprised: surprised,
                               ),
                             ),

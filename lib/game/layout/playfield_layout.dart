@@ -49,6 +49,9 @@ PlayfieldSplit computePlayfieldSplit({
 /// Applied in [computeRocketFaceSize] so hatch / launch / flame stay locked.
 const double rocketFaceDisplayScale = 0.75;
 
+/// Villain sprite size relative to the prior approach-pack fit (~120%).
+const double villainDisplayScale = 1.2;
+
 /// Logical size of the front-facing rocket art inside the panel.
 ///
 /// [aspectWH] is width/height of the art canvas (bundled front+flame ≈ 0.59).
