@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../game/layout/playfield_layout.dart';
+import '../../game/villains/villain_roster.dart';
 import '../assets/rocket_art.dart';
+import '../assets/villain_art.dart';
 import '../theme.dart';
 
 /// Rocket on the right + villains approaching as [villainProgress] → 1.
 class RocketPanel extends StatelessWidget {
   const RocketPanel({
     super.key,
+    required this.level,
     required this.loadedCount,
     required this.targetCount,
     required this.villainProgress,
@@ -16,6 +19,8 @@ class RocketPanel extends StatelessWidget {
     this.art = RocketArt.bundled,
   });
 
+  /// Current level — selects the villain roster via [villainsForLevel].
+  final int level;
   final int loadedCount;
   final int targetCount;
   final double villainProgress;
@@ -107,7 +112,10 @@ class RocketPanel extends StatelessWidget {
                       curve: Curves.easeInOut,
                       top: villainY,
                       left: width * 0.18,
-                      child: _VillainPack(scale: scale),
+                      child: _VillainPack(
+                        scale: scale,
+                        villains: villainsForLevel(level),
+                      ),
                     ),
                     Align(
                       alignment: Alignment.bottomCenter,
@@ -448,42 +456,88 @@ class _FrontRocketPainter extends CustomPainter {
       oldDelegate.showFlame != showFlame;
 }
 
+/// Approach pack for the level roster. First id leads (top); boss is largest.
 class _VillainPack extends StatelessWidget {
-  const _VillainPack({this.scale = 1});
+  const _VillainPack({
+    required this.villains,
+    this.scale = 1,
+  });
 
+  final List<VillainId> villains;
   final double scale;
 
   @override
   Widget build(BuildContext context) {
+    if (villains.isEmpty) return const SizedBox.shrink();
+
+    final lead = villains.first;
+    final rest = villains.length > 1 ? villains.sublist(1) : const <VillainId>[];
+    final leadArt = VillainArt.forId(lead);
+    final leadSize = (lead == VillainId.v5 ? 30.0 : 26.0) * scale;
+
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        _blob(const Color(0xFF9B2226), '😈', size: 26 * scale),
-        SizedBox(height: 4 * scale),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _blob(const Color(0xFFAE2012), '👹', size: 20 * scale),
-            SizedBox(width: 2 * scale),
-            _blob(const Color(0xFFBB3E03), '👺', size: 20 * scale),
-          ],
-        ),
+        _VillainBlob(art: leadArt, size: leadSize),
+        if (rest.isNotEmpty) ...[
+          SizedBox(height: 4 * scale),
+          Wrap(
+            spacing: 2 * scale,
+            runSpacing: 2 * scale,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final id in rest)
+                _VillainBlob(
+                  art: VillainArt.forId(id),
+                  size: 20 * scale,
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
+}
 
-  Widget _blob(Color color, String emoji, {double size = 28}) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color.withValues(alpha: 0.85),
-        boxShadow: [
-          BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 8),
-        ],
+class _VillainBlob extends StatelessWidget {
+  const _VillainBlob({required this.art, required this.size});
+
+  final VillainArt art;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = art.idleAsset != null
+        ? Image.asset(
+            art.idleAsset!,
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => Text(
+              art.emoji,
+              style: TextStyle(fontSize: size * 0.55),
+            ),
+          )
+        : Text(art.emoji, style: TextStyle(fontSize: size * 0.55));
+
+    return Semantics(
+      label: 'Villain ${art.id.number} ${art.label}',
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: art.primary.withValues(alpha: 0.85),
+          boxShadow: [
+            BoxShadow(
+              color: art.primary.withValues(alpha: 0.5),
+              blurRadius: 8,
+            ),
+          ],
+        ),
+        child: child,
       ),
-      child: Text(emoji, style: TextStyle(fontSize: size * 0.55)),
     );
   }
 }

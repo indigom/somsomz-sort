@@ -77,6 +77,7 @@ void main() {
             child: RepaintBoundary(
               key: idleKey,
               child: const RocketPanel(
+                level: 1,
                 width: 130,
                 loadedCount: 1,
                 targetCount: 3,
@@ -108,6 +109,7 @@ void main() {
             child: RepaintBoundary(
               key: launchKey,
               child: const RocketPanel(
+                level: 50,
                 width: 130,
                 loadedCount: 3,
                 targetCount: 3,
@@ -133,6 +135,7 @@ void main() {
             child: RepaintBoundary(
               key: launchKey,
               child: const RocketPanel(
+                level: 100,
                 width: 130,
                 loadedCount: 3,
                 targetCount: 3,

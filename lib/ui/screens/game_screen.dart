@@ -398,6 +398,7 @@ class _PlayfieldState extends State<_Playfield> {
                 SizedBox(width: split.gap),
                 RocketPanel(
                   key: widget.rocketKey,
+                  level: state.level,
                   width: split.rocketWidth,
                   loadedCount: state.loadedCount,
                   targetCount: state.targetLoadCount,
