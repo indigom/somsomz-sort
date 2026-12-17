@@ -28,11 +28,26 @@ void main() {
   });
 
   group('computeRocketFaceSize', () {
+    test('defaults to ~75% of the prior full-panel face', () {
+      expect(rocketFaceDisplayScale, 0.75);
+      final full = computeRocketFaceSize(
+        panelWidth: 120,
+        panelHeight: 400,
+        displayScale: 1.0,
+      );
+      final face = computeRocketFaceSize(panelWidth: 120, panelHeight: 400);
+      expect(face.width, closeTo(full.width * 0.75, 0.5));
+      expect(face.height, closeTo(full.height * 0.75, 0.5));
+    });
+
     test('scales up inside a larger rocket panel', () {
       final face = computeRocketFaceSize(panelWidth: 120, panelHeight: 400);
-      expect(face.width, greaterThanOrEqualTo(96));
+      expect(face.width, greaterThanOrEqualTo(96 * rocketFaceDisplayScale));
       expect(face.height, greaterThan(face.width));
-      expect(face.height, lessThanOrEqualTo(400 * 0.72 + 1));
+      expect(
+        face.height,
+        lessThanOrEqualTo(400 * 0.72 * rocketFaceDisplayScale + 1),
+      );
     });
 
     test('respects bundled canvas aspect (taller face)', () {
