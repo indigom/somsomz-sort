@@ -66,6 +66,7 @@ flutter:
     # Capsule idle/activated, character idle/smile, rocket front, SFX hooks.
     - assets/capsules/
     - assets/characters/
+    - assets/villains/
     - assets/rocket/
     - assets/audio/
     # Full-screen space backdrop (BackgroundArt.bundled).
