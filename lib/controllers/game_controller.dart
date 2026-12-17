@@ -94,6 +94,9 @@ class GameController extends ChangeNotifier {
 
   Timer? _winPresentationTimer;
 
+  /// Celebrate hold → auto-start haul (UI must not schedule this in build).
+  Timer? _celebrateHaulTimer;
+
   GameState? get state => _state;
 
   /// Release builds stay progress-gated. Debug builds, or release with
@@ -325,12 +328,18 @@ class GameController extends ChangeNotifier {
     });
   }
 
-  /// UI: celebrate hold finished → start crane haul.
+  /// Celebrate hold finished → start crane haul.
+  ///
+  /// Prefer the controller timer from [_scheduleCelebrateHaul]; the GameScreen
+  /// used to schedule this from `build`, which could miss rebuilds / leave the
+  /// board on smile for the whole pickup.
   ///
   /// Board load is **not** committed yet — the completed capsule stays on the
   /// board until [markLoadFxGrabbed] so there is no empty-frame flicker
   /// between haul start and the claw closing.
   void beginLoadFxHaul() {
+    _celebrateHaulTimer?.cancel();
+    _celebrateHaulTimer = null;
     final fx = _loadFx;
     final current = _state;
     if (fx == null || fx.phase != CapsuleLoadPhase.celebrate) return;
@@ -387,6 +396,8 @@ class GameController extends ChangeNotifier {
 
     // Abort in-flight / queued hauls — board snapshot is authoritative.
     _cancelWinPresentation();
+    _celebrateHaulTimer?.cancel();
+    _celebrateHaulTimer = null;
     _loadFx = null;
     _loadFxQueue.clear();
     _pendingWin = false;
@@ -418,6 +429,8 @@ class GameController extends ChangeNotifier {
     _timer?.cancel();
     _rejectTimer?.cancel();
     _landTimer?.cancel();
+    _celebrateHaulTimer?.cancel();
+    _celebrateHaulTimer = null;
     _cancelWinPresentation();
   }
 
@@ -426,6 +439,8 @@ class GameController extends ChangeNotifier {
     _timer?.cancel();
     _rejectTimer?.cancel();
     _landTimer?.cancel();
+    _celebrateHaulTimer?.cancel();
+    _celebrateHaulTimer = null;
     _cancelWinPresentation();
     unawaited(_sfx.dispose());
     super.dispose();
@@ -467,6 +482,18 @@ class GameController extends ChangeNotifier {
 
     _loadFx = next;
     unawaited(_sfx.playWoohoo());
+    _scheduleCelebrateHaul();
+  }
+
+  void _scheduleCelebrateHaul() {
+    _celebrateHaulTimer?.cancel();
+    final fx = _loadFx;
+    if (fx == null || fx.phase != CapsuleLoadPhase.celebrate) return;
+    _celebrateHaulTimer = Timer(CapsuleLoadFxTiming.celebrate, () {
+      _celebrateHaulTimer = null;
+      if (!identical(_loadFx, fx)) return;
+      beginLoadFxHaul();
+    });
   }
 
   void _commitLoadForFx(CapsuleLoadFx fx, GameState current) {
@@ -539,6 +566,8 @@ class GameController extends ChangeNotifier {
     _rejectTargetIndex = null;
     _landTimer?.cancel();
     _landTargetIndex = null;
+    _celebrateHaulTimer?.cancel();
+    _celebrateHaulTimer = null;
     _cancelWinPresentation();
   }
 

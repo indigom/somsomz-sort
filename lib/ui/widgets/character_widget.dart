@@ -4,6 +4,11 @@ import '../../game/models/character_type.dart';
 import '../assets/character_art.dart';
 import '../theme.dart';
 
+/// Which face raster [CharacterWidget] should show.
+///
+/// Priority: [surprised] > [smiling] > idle.
+enum CharacterFaceExpression { idle, smiling, surprised }
+
 /// Character face — raster art when bundled, emoji placeholder otherwise.
 ///
 /// Raster faces are drawn at the given [size] with only a soft drop shadow
@@ -36,12 +41,18 @@ class CharacterWidget extends StatelessWidget {
   /// Part of the selected top-run highlight.
   final bool groupSelected;
 
+  CharacterFaceExpression get expression {
+    if (surprised) return CharacterFaceExpression.surprised;
+    if (smiling) return CharacterFaceExpression.smiling;
+    return CharacterFaceExpression.idle;
+  }
+
   @override
   Widget build(BuildContext context) {
     final art = CharacterArt.of(type);
-    // Surprise (crane haul) wins over smile (complete celebrate).
-    final showSurprise = surprised;
-    final showSmile = !showSurprise && smiling;
+    final expr = expression;
+    final showSurprise = expr == CharacterFaceExpression.surprised;
+    final showSmile = expr == CharacterFaceExpression.smiling;
     final glyph = showSurprise
         ? art.surpriseEmoji
         : (showSmile ? art.smileEmoji : art.emoji);
@@ -57,22 +68,21 @@ class CharacterWidget extends StatelessWidget {
       child = SizedBox(
         width: size,
         height: size,
-        // Key by expression path so smile→surprise swaps don't keep a stale
-        // decoded idle/smile frame under gaplessPlayback on web.
-        child: Image.asset(
-          asset,
-          key: ValueKey<String>(asset),
+        // Force a new Image element per expression so smile→surprise cannot
+        // keep a stale decoded frame (web Image cache / gaplessPlayback).
+        child: Image(
+          key: ValueKey<String>('face-$type-${expr.name}-$asset'),
+          image: AssetImage(asset),
           width: size,
           height: size,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.medium,
           gaplessPlayback: false,
+          excludeFromSemantics: true,
           frameBuilder: (context, imageChild, frame, sync) {
-            // Avoid a colored glow disc while the PNG is still decoding —
-            // that read as "placeholder chips" during play / web loads.
-            if (frame == null && !sync) {
-              return SizedBox(width: size, height: size);
-            }
+            // Still paint the image provider's child while decoding — blank
+            // SizedBox made surprise swaps look like "stuck on idle" when the
+            // previous smile element was torn down and the new frame lagged.
             return _RasterFace(
               size: size,
               art: art,
@@ -103,6 +113,11 @@ class CharacterWidget extends StatelessWidget {
       );
     }
 
+    final labeled = Semantics(
+      label: 'character ${type.name} ${expr.name}',
+      child: child,
+    );
+
     if (!showSmile) {
       return AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -112,11 +127,11 @@ class CharacterWidget extends StatelessWidget {
           highlight ? -size * 0.18 : 0,
           0,
         ),
-        child: child,
+        child: labeled,
       );
     }
 
-    return _SmileBounce(size: size, child: child);
+    return _SmileBounce(size: size, child: labeled);
   }
 }
 

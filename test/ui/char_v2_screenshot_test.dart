@@ -25,7 +25,7 @@ void main() {
 
   test('L1 timer is 90 seconds', () {
     expect(LevelGenerator(seed: 1).timerSecondsForLevel(1), 90);
-    expect(CharacterArt.rasterArtRevision, 4);
+    expect(CharacterArt.rasterArtRevision, 5);
   });
 
   testWidgets('char v2 L1 board shows 90s and new art', (tester) async {

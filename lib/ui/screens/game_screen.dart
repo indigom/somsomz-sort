@@ -237,9 +237,6 @@ class _Playfield extends StatefulWidget {
 }
 
 class _PlayfieldState extends State<_Playfield> {
-  int? _celebrateToken;
-  bool _haulStarted = false;
-
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -282,22 +279,7 @@ class _PlayfieldState extends State<_Playfield> {
             ? loadFx.index
             : null;
 
-        // Celebrate hold → then crane haul (once per FX instance).
-        if (loadFx != null && loadFx.phase == CapsuleLoadPhase.celebrate) {
-          final token = identityHashCode(loadFx);
-          if (_celebrateToken != token) {
-            _celebrateToken = token;
-            _haulStarted = false;
-            Future<void>.delayed(CapsuleLoadFxTiming.celebrate, () {
-              if (!mounted || _haulStarted) return;
-              if (controller.loadFx != null &&
-                  identityHashCode(controller.loadFx) == token) {
-                _haulStarted = true;
-                controller.beginLoadFxHaul();
-              }
-            });
-          }
-        }
+        // Celebrate → haul is scheduled by [GameController], not from build.
 
         List<Widget> rowChildren(int start, int length) {
           return [
@@ -318,6 +300,10 @@ class _PlayfieldState extends State<_Playfield> {
                   return Opacity(
                     opacity: hideForHaul ? 0 : 1,
                     child: CapsuleWidget(
+                      key: ValueKey(
+                        'board-cap-$idx-'
+                        '${haulSurprised ? 'surprise' : capsule.isComplete ? 'smile' : 'idle'}',
+                      ),
                       capsule: capsule,
                       selected: state.selectedIndex == idx,
                       activated: capsule.isComplete && !haulSurprised,

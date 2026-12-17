@@ -21,8 +21,8 @@ import '../../game/models/character_type.dart';
 /// Bump [rasterArtRevision] whenever bundled PNG bytes change so web builds
 /// mint a new AssetManifest / service-worker hash and drop stale faces.
 class CharacterArt {
-  /// Raster pack revision (v4 = surprise haul wiring + cache bust after merge).
-  static const int rasterArtRevision = 4;
+  /// Raster pack revision (v5 = visible haul surprise + SW cache bust).
+  static const int rasterArtRevision = 5;
   const CharacterArt({
     required this.emoji,
     required this.primary,

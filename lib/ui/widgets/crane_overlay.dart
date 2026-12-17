@@ -301,33 +301,8 @@ class _CraneOverlayState extends State<CraneOverlay>
                         const SizedBox.shrink(),
                   ),
                 ),
-              // Cargo under the claw so closed tongs read in front of the tube.
-              if (haul != null && pose.showCargo)
-                Positioned(
-                  key: const ValueKey('crane-cargo'),
-                  left: pose.cargo.dx - cargoW / 2,
-                  // Claw body (grab pivot) sits ~10px above the capsule rim.
-                  top: pose.cargo.dy + 13,
-                  width: cargoW,
-                  height: cargoH,
-                  child: Opacity(
-                    opacity: cargoOpacity,
-                    child: CapsuleWidget(
-                      capsule: haul.capsule,
-                      selected: false,
-                      // Cargo must not stay on celebrate/smile — complete
-                      // snapshots would otherwise keep activated faces.
-                      activated: false,
-                      // Haul transit: shocked faces (idle again after drop).
-                      surprised: true,
-                      width: cargoW,
-                      height: cargoH,
-                      characterSize: haul.characterSize * cargoScale,
-                      art: CapsuleArt.placeholder,
-                      onTap: () {},
-                    ),
-                  ),
-                ),
+              // Claw first, then cargo — closed tongs previously painted over
+              // the whole tube and hid surprise faces for the entire transit.
               if (clawAsset != null)
                 Positioned(
                   key: const ValueKey('crane-claw'),
@@ -341,6 +316,33 @@ class _CraneOverlayState extends State<CraneOverlay>
                     filterQuality: FilterQuality.medium,
                     errorBuilder: (context, error, stackTrace) =>
                         const SizedBox.shrink(),
+                  ),
+                ),
+              if (haul != null && pose.showCargo)
+                Positioned(
+                  key: const ValueKey('crane-cargo'),
+                  left: pose.cargo.dx - cargoW / 2,
+                  // Claw body (grab pivot) sits ~10px above the capsule rim.
+                  top: pose.cargo.dy + 13,
+                  width: cargoW,
+                  height: cargoH,
+                  child: Opacity(
+                    opacity: cargoOpacity,
+                    child: CapsuleWidget(
+                      key: const ValueKey('crane-cargo-capsule'),
+                      capsule: haul.capsule,
+                      selected: false,
+                      // Cargo must not stay on celebrate/smile — complete
+                      // snapshots would otherwise keep activated faces.
+                      activated: false,
+                      // Haul transit: shocked faces (idle again after drop).
+                      surprised: true,
+                      width: cargoW,
+                      height: cargoH,
+                      characterSize: haul.characterSize * cargoScale,
+                      art: CapsuleArt.placeholder,
+                      onTap: () {},
+                    ),
                   ),
                 ),
             ],
