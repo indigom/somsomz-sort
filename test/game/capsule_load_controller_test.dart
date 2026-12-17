@@ -62,7 +62,8 @@ void main() {
     // Haul FX must not lock the board.
     expect(controller.isBoardLocked, isFalse);
 
-    controller.beginLoadFxHaul();
+    // Controller owns celebrate→haul (no UI build-side Future).
+    await Future<void>.delayed(CapsuleLoadFxTiming.celebrate);
     expect(controller.loadFx!.phase, CapsuleLoadPhase.hauling);
     expect(controller.isCraneHauling, isTrue);
     // Capsule stays on the board until the claw grabs (no flicker gap).

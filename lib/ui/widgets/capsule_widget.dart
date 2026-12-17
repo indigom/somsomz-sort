@@ -211,6 +211,10 @@ class CapsuleWidget extends StatelessWidget {
                               left: (contentW - fittedChar) / 2,
                               bottom: stack.stackBottom(i, n),
                               child: CharacterWidget(
+                                key: ValueKey(
+                                  'char-$i-${capsule.characters[i].name}-'
+                                  '${surprised ? 'surprise' : showActivated ? 'smile' : 'idle'}',
+                                ),
                                 type: capsule.characters[i],
                                 size: fittedChar,
                                 lifted: selected && capsule.isInTopRun(i),
