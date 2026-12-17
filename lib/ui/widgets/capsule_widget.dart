@@ -20,6 +20,7 @@ class CapsuleWidget extends StatelessWidget {
     this.characterSize,
     this.hideTopCount = 0,
     this.activated = false,
+    this.surprised = false,
     this.rejecting = false,
     this.rejectPulse = 0,
     this.landing = false,
@@ -40,6 +41,9 @@ class CapsuleWidget extends StatelessWidget {
 
   /// Completed capsule celebrating (glow + smiling faces). No checkmark.
   final bool activated;
+
+  /// Crane-hauled cargo: characters show surprise faces (not smile).
+  final bool surprised;
 
   /// Short illegal-target feedback (shake + red flash).
   final bool rejecting;
@@ -212,7 +216,8 @@ class CapsuleWidget extends StatelessWidget {
                                     capsule.isInTopRun(i) &&
                                     topRun > 1,
                                 sticky: capsule.sticksToAbove(i),
-                                smiling: showActivated,
+                                smiling: showActivated && !surprised,
+                                surprised: surprised,
                               ),
                             ),
                       ],

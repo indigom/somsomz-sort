@@ -17,6 +17,7 @@ class CharacterWidget extends StatelessWidget {
     this.size = 36,
     this.lifted = false,
     this.smiling = false,
+    this.surprised = false,
     this.sticky = false,
     this.groupSelected = false,
   });
@@ -25,6 +26,9 @@ class CharacterWidget extends StatelessWidget {
   final double size;
   final bool lifted;
   final bool smiling;
+
+  /// Shocked face while this capsule is crane-hauled (overrides [smiling]).
+  final bool surprised;
 
   /// Visually glued to the character above (same-type run).
   final bool sticky;
@@ -35,10 +39,17 @@ class CharacterWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final art = CharacterArt.of(type);
-    final glyph = smiling ? art.smileEmoji : art.emoji;
-    final asset = smiling
-        ? (art.smileAssetPath ?? art.assetPath)
-        : art.assetPath;
+    // Surprise (crane haul) wins over smile (complete celebrate).
+    final showSurprise = surprised;
+    final showSmile = !showSurprise && smiling;
+    final glyph = showSurprise
+        ? art.surpriseEmoji
+        : (showSmile ? art.smileEmoji : art.emoji);
+    final asset = showSurprise
+        ? (art.surpriseAssetPath ?? art.assetPath)
+        : showSmile
+            ? (art.smileAssetPath ?? art.assetPath)
+            : art.assetPath;
 
     final highlight = lifted || groupSelected;
     final Widget child;
@@ -64,7 +75,7 @@ class CharacterWidget extends StatelessWidget {
               art: art,
               highlight: highlight,
               sticky: sticky,
-              smiling: smiling,
+              smiling: showSmile,
               child: imageChild,
             );
           },
@@ -74,7 +85,7 @@ class CharacterWidget extends StatelessWidget {
             size: size,
             highlight: highlight,
             sticky: sticky,
-            smiling: smiling,
+            smiling: showSmile,
           ),
         ),
       );
@@ -85,11 +96,11 @@ class CharacterWidget extends StatelessWidget {
         size: size,
         highlight: highlight,
         sticky: sticky,
-        smiling: smiling,
+        smiling: showSmile,
       );
     }
 
-    if (!smiling) {
+    if (!showSmile) {
       return AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
