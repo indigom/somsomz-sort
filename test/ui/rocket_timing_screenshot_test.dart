@@ -96,6 +96,7 @@ void main() {
                       ),
                       Expanded(
                         child: RocketPanel(
+                          level: state.level,
                           width: 130,
                           loadedCount: state.loadedCount,
                           targetCount: state.targetLoadCount,
