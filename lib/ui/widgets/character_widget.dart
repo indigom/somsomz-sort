@@ -57,13 +57,16 @@ class CharacterWidget extends StatelessWidget {
       child = SizedBox(
         width: size,
         height: size,
+        // Key by expression path so smile→surprise swaps don't keep a stale
+        // decoded idle/smile frame under gaplessPlayback on web.
         child: Image.asset(
           asset,
+          key: ValueKey<String>(asset),
           width: size,
           height: size,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.medium,
-          gaplessPlayback: true,
+          gaplessPlayback: false,
           frameBuilder: (context, imageChild, frame, sync) {
             // Avoid a colored glow disc while the PNG is still decoding —
             // that read as "placeholder chips" during play / web loads.

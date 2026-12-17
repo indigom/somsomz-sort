@@ -84,12 +84,14 @@ class RocketPanel extends StatelessWidget {
                 );
                 final villainY =
                     villainProgress.clamp(0.0, 1.0) * (h - face.height - 8);
+                // Approach lane = rocket column center (same as face).
+                final approachLaneX = width * 0.5;
                 return Stack(
                   clipBehavior: Clip.none,
                   alignment: Alignment.bottomCenter,
                   children: [
                     Positioned(
-                      left: width * 0.48,
+                      left: approachLaneX - 1.5,
                       top: 0,
                       bottom: face.height * 0.55,
                       child: Container(
@@ -107,16 +109,23 @@ class RocketPanel extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // Center the pack on the rocket lane. A left-pinned
+                    // Positioned (old width*0.18) shoved multi-villain packs
+                    // too far left of the column.
                     AnimatedPositioned(
                       duration: const Duration(milliseconds: 400),
                       curve: Curves.easeInOut,
                       top: villainY,
-                      left: width * 0.18,
-                      child: _VillainPack(
-                        scale: scale,
-                        villains: villainsForLevel(level),
-                        // Keep stepping while still approaching; freeze at end.
-                        walking: villainProgress < 0.999,
+                      left: 0,
+                      right: 0,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: _VillainPack(
+                          scale: scale * villainDisplayScale,
+                          villains: villainsForLevel(level),
+                          // Keep stepping while still approaching; freeze at end.
+                          walking: villainProgress < 0.999,
+                        ),
                       ),
                     ),
                     Align(

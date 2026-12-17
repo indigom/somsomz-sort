@@ -315,6 +315,9 @@ class _CraneOverlayState extends State<CraneOverlay>
                     child: CapsuleWidget(
                       capsule: haul.capsule,
                       selected: false,
+                      // Cargo must not stay on celebrate/smile — complete
+                      // snapshots would otherwise keep activated faces.
+                      activated: false,
                       // Haul transit: shocked faces (idle again after drop).
                       surprised: true,
                       width: cargoW,
