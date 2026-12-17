@@ -225,11 +225,30 @@ class _CraneOverlayState extends State<CraneOverlay>
         final cargoH =
             (haul?.capsuleHeight ?? widget.capsuleWidth * 3) * cargoScale;
 
+        // Stack paints first→last = back→front. Rail must be rearmost so the
+        // vector trolley/cable (CustomPaint) and claw/cargo sit in front of it.
+        // Before: CustomPaint then rail image → rail covered the trolley.
         return IgnorePointer(
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              if (art.railAsset != null)
+                Positioned(
+                  key: const ValueKey('crane-rail'),
+                  left: 0,
+                  top: _railY - art.railLogicalSize.height / 2,
+                  width: widget.fieldSize.width,
+                  height: art.railLogicalSize.height,
+                  child: Image.asset(
+                    art.railAsset!,
+                    fit: BoxFit.fill,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox.shrink(),
+                  ),
+                ),
               Positioned.fill(
+                key: const ValueKey('crane-vector-paint'),
                 child: CustomPaint(
                   painter: CranePainter(
                     pose: pose,
@@ -251,22 +270,9 @@ class _CraneOverlayState extends State<CraneOverlay>
                   ),
                 ),
               ),
-              if (art.railAsset != null)
-                Positioned(
-                  left: 0,
-                  top: _railY - art.railLogicalSize.height / 2,
-                  width: widget.fieldSize.width,
-                  height: art.railLogicalSize.height,
-                  child: Image.asset(
-                    art.railAsset!,
-                    fit: BoxFit.fill,
-                    filterQuality: FilterQuality.medium,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const SizedBox.shrink(),
-                  ),
-                ),
               if (art.trolleyAsset != null)
                 Positioned(
+                  key: const ValueKey('crane-trolley'),
                   left: trolleyOrigin.dx,
                   top: trolleyOrigin.dy,
                   width: art.trolleyLogicalSize.width,
@@ -281,6 +287,7 @@ class _CraneOverlayState extends State<CraneOverlay>
                 ),
               if (art.cableAsset != null)
                 Positioned(
+                  key: const ValueKey('crane-cable'),
                   left: trolleyCableWorld.dx - art.cableLogicalWidth / 2,
                   top: trolleyCableWorld.dy,
                   width: art.cableLogicalWidth,
@@ -297,6 +304,7 @@ class _CraneOverlayState extends State<CraneOverlay>
               // Cargo under the claw so closed tongs read in front of the tube.
               if (haul != null && pose.showCargo)
                 Positioned(
+                  key: const ValueKey('crane-cargo'),
                   left: pose.cargo.dx - cargoW / 2,
                   // Claw body (grab pivot) sits ~10px above the capsule rim.
                   top: pose.cargo.dy + 13,
@@ -318,6 +326,7 @@ class _CraneOverlayState extends State<CraneOverlay>
                 ),
               if (clawAsset != null)
                 Positioned(
+                  key: const ValueKey('crane-claw'),
                   left: clawOrigin.dx,
                   top: clawOrigin.dy,
                   width: art.clawLogicalSize.width,
@@ -338,8 +347,9 @@ class _CraneOverlayState extends State<CraneOverlay>
   }
 }
 
-/// Placeholder gantry + claw. Raster parts are drawn as [Image] layers above
-/// when [CraneArt] asset paths are set.
+/// Placeholder gantry + claw. Raster parts are [Image] layers in [CraneOverlay]
+/// (rail rearmost, then this painter for missing vectors, then trolley / cable /
+/// cargo / claw). Paint order here is also rail → trolley → cable → claw.
 class CranePainter extends CustomPainter {
   CranePainter({
     required this.pose,
