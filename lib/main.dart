@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'controllers/game_controller.dart';
 import 'ui/assets/character_art.dart';
+import 'ui/assets/villain_art.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/theme.dart';
 
@@ -69,6 +70,9 @@ class _CharacterArtBootstrapState extends State<_CharacterArtBootstrap> {
     if (_started) return;
     _started = true;
     for (final path in CharacterArt.allAssetPaths) {
+      precacheImage(AssetImage(path), context);
+    }
+    for (final path in VillainArt.allAssetPaths) {
       precacheImage(AssetImage(path), context);
     }
   }

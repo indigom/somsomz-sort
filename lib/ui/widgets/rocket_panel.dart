@@ -115,6 +115,8 @@ class RocketPanel extends StatelessWidget {
                       child: _VillainPack(
                         scale: scale,
                         villains: villainsForLevel(level),
+                        // Keep stepping while still approaching; freeze at end.
+                        walking: villainProgress < 0.999,
                       ),
                     ),
                     Align(
@@ -461,10 +463,12 @@ class _VillainPack extends StatelessWidget {
   const _VillainPack({
     required this.villains,
     this.scale = 1,
+    this.walking = true,
   });
 
   final List<VillainId> villains;
   final double scale;
+  final bool walking;
 
   @override
   Widget build(BuildContext context) {
@@ -473,12 +477,12 @@ class _VillainPack extends StatelessWidget {
     final lead = villains.first;
     final rest = villains.length > 1 ? villains.sublist(1) : const <VillainId>[];
     final leadArt = VillainArt.forId(lead);
-    final leadSize = (lead == VillainId.v5 ? 30.0 : 26.0) * scale;
+    final leadSize = (lead == VillainId.v5 ? 44.0 : 36.0) * scale;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _VillainBlob(art: leadArt, size: leadSize),
+        _VillainSprite(art: leadArt, size: leadSize, walking: walking),
         if (rest.isNotEmpty) ...[
           SizedBox(height: 4 * scale),
           Wrap(
@@ -487,9 +491,10 @@ class _VillainPack extends StatelessWidget {
             alignment: WrapAlignment.center,
             children: [
               for (final id in rest)
-                _VillainBlob(
+                _VillainSprite(
                   art: VillainArt.forId(id),
-                  size: 20 * scale,
+                  size: 28 * scale,
+                  walking: walking,
                 ),
             ],
           ),
@@ -499,45 +504,119 @@ class _VillainPack extends StatelessWidget {
   }
 }
 
-class _VillainBlob extends StatelessWidget {
-  const _VillainBlob({required this.art, required this.size});
+/// Two-frame walk loop (or static idle / emoji fallback).
+class _VillainSprite extends StatefulWidget {
+  const _VillainSprite({
+    required this.art,
+    required this.size,
+    required this.walking,
+  });
 
   final VillainArt art;
   final double size;
+  final bool walking;
+
+  @override
+  State<_VillainSprite> createState() => _VillainSpriteState();
+}
+
+class _VillainSpriteState extends State<_VillainSprite>
+    with SingleTickerProviderStateMixin {
+  static const _frameMs = 280;
+  late final AnimationController _pulse;
+  int _frame = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: _frameMs),
+    );
+    _syncWalk();
+  }
+
+  @override
+  void didUpdateWidget(covariant _VillainSprite oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.walking != widget.walking ||
+        oldWidget.art.id != widget.art.id) {
+      _syncWalk();
+    }
+  }
+
+  void _syncWalk() {
+    _pulse.removeStatusListener(_onStatus);
+    if (widget.walking && widget.art.hasWalkFrames) {
+      _pulse.addStatusListener(_onStatus);
+      if (!_pulse.isAnimating) {
+        _pulse.forward(from: 0);
+      }
+    } else {
+      _pulse.stop();
+      if (_frame != 0 && mounted) setState(() => _frame = 0);
+    }
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) return;
+    setState(() => _frame = 1 - _frame);
+    _pulse.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _pulse.removeStatusListener(_onStatus);
+    _pulse.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final child = art.idleAsset != null
-        ? Image.asset(
-            art.idleAsset!,
-            width: size,
-            height: size,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => Text(
-              art.emoji,
-              style: TextStyle(fontSize: size * 0.55),
-            ),
-          )
-        : Text(art.emoji, style: TextStyle(fontSize: size * 0.55));
-
-    return Semantics(
-      label: 'Villain ${art.id.number} ${art.label}',
-      child: Container(
+    final art = widget.art;
+    final size = widget.size;
+    Widget face;
+    if (art.hasWalkFrames) {
+      final path = art.walkAssets[_frame.clamp(0, art.walkAssets.length - 1)];
+      face = Image.asset(
+        path,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stackTrace) => Text(
+          art.emoji,
+          style: TextStyle(fontSize: size * 0.55),
+        ),
+      );
+    } else if (art.idleAsset != null) {
+      face = Image.asset(
+        art.idleAsset!,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => Text(
+          art.emoji,
+          style: TextStyle(fontSize: size * 0.55),
+        ),
+      );
+    } else {
+      face = Container(
         width: size,
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: art.primary.withValues(alpha: 0.85),
-          boxShadow: [
-            BoxShadow(
-              color: art.primary.withValues(alpha: 0.5),
-              blurRadius: 8,
-            ),
-          ],
         ),
-        child: child,
-      ),
+        child: Text(art.emoji, style: TextStyle(fontSize: size * 0.55)),
+      );
+    }
+
+    return Semantics(
+      label: 'Villain ${art.id.number} ${art.label}',
+      child: SizedBox(width: size, height: size, child: face),
     );
   }
 }
