@@ -32,7 +32,7 @@ class CharacterWidget extends StatelessWidget {
   final bool lifted;
   final bool smiling;
 
-  /// Shocked face while selected / crane-hauled (overrides [smiling]).
+  /// Shocked face while selected (overrides [smiling]).
   final bool surprised;
 
   /// Visually glued to the character above (same-type run).

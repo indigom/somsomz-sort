@@ -14,8 +14,9 @@ import '../../game/models/character_type.dart';
 /// - rose ← char3 pink hat
 /// - mint ← char1 leopard-beige hat
 ///
-/// Surprise faces (`*_surprise.png`) show while a capsule is selected
-/// (tap) and while the crane hauls it; idle returns on deselect / after drop.
+/// Surprise faces (`*_surprise.png`) show on the liftable top-run while a
+/// capsule is selected; idle returns on deselect / after drop. Completed
+/// capsules keep smile faces (`*_smile.png`) through celebrate and crane haul.
 ///
 /// [primary]/[secondary] track hat colors so glow/markers stay distinguishable.
 ///
@@ -53,7 +54,7 @@ class CharacterArt {
   /// Placeholder surprise glyph when [surpriseAssetPath] is null.
   final String surpriseEmoji;
 
-  /// Shocked face while crane-hauling, e.g. `assets/characters/aqua_surprise.png`.
+  /// Shocked face while selected, e.g. `assets/characters/aqua_surprise.png`.
   final String? surpriseAssetPath;
 
   bool get hasRasterArt =>

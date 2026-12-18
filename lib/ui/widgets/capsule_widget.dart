@@ -42,9 +42,8 @@ class CapsuleWidget extends StatelessWidget {
   /// Completed capsule celebrating (glow + smiling faces). No checkmark.
   final bool activated;
 
-  /// Shocked faces while selected and/or crane-hauled.
+  /// Shocked faces while selected.
   /// When [selected], only the liftable top-run gets surprise; seated stay idle.
-  /// When not selected (haul cargo), every face uses surprise.
   /// Wins over celebrate smile when both would apply.
   final bool surprised;
 
@@ -79,8 +78,7 @@ class CapsuleWidget extends StatelessWidget {
       return SizedBox(width: width, height: height);
     }
 
-    // Surprise haul wins over complete-celebrate. Otherwise a complete
-    // snapshot (crane cargo) would keep smile/activated faces forever.
+    // Surprise (selection) wins over complete-celebrate smile.
     final showActivated = !surprised && (activated || capsule.isComplete);
     final asset = showActivated ? art.activatedAsset : art.idleAsset;
     final topRun = capsule.topRunLength;
@@ -213,8 +211,7 @@ class CapsuleWidget extends StatelessWidget {
                             () {
                               final inTopRun = capsule.isInTopRun(i);
                               // Selection: only the liftable (rising) top-run
-                              // gets surprise; seated chars stay idle. Haul
-                              // cargo uses selected=false so all stay surprised.
+                              // gets surprise; seated chars stay idle.
                               final faceSurprised =
                                   surprised && (!selected || inTopRun);
                               final faceExpr = faceSurprised

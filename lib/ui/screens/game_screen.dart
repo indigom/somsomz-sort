@@ -292,14 +292,11 @@ class _PlayfieldState extends State<_Playfield> {
                   final hideForHaul = hideHauledIndex == idx;
                   final hideJumpCount =
                       jump != null && jump.to == idx ? jump.count : 0;
-                  // Surprise is primarily a selection tell: tapped capsule
-                  // shows shocked faces until deselect / pour completes.
-                  // Haul also keeps surprise on the board copy / cargo.
+                  // Surprise is a selection tell: tapped capsule shows shocked
+                  // faces on the liftable top-run until deselect / pour.
+                  // Completed capsules keep celebrate smile through crane haul.
                   final selected = state.selectedIndex == idx;
-                  final haulSurprised = loadFx != null &&
-                      loadFx.index == idx &&
-                      loadFx.phase == CapsuleLoadPhase.hauling;
-                  final showSurprise = selected || haulSurprised;
+                  final showSurprise = selected;
                   return Opacity(
                     opacity: hideForHaul ? 0 : 1,
                     child: CapsuleWidget(

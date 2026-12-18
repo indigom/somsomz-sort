@@ -128,15 +128,24 @@ void main() {
         reason: 'deselected paths=$paths');
     await tester.runAsync(() => _save(key, '${out.path}/select-03-idle.png'));
 
-    // Haul-style: surprised without selected → all faces surprise.
+    // Completed haul cargo: not selected, not surprised → every face smiles.
+    const complete = Capsule(
+      capacity: 4,
+      characters: [
+        CharacterType.coral,
+        CharacterType.coral,
+        CharacterType.coral,
+        CharacterType.coral,
+      ],
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: CapsuleWidget(
-            capsule: capsule,
+            capsule: complete,
             selected: false,
-            surprised: true,
-            activated: false,
+            surprised: false,
+            activated: true,
             width: 72,
             height: 220,
             characterSize: 40,
@@ -148,8 +157,9 @@ void main() {
     );
     await tester.pump();
     paths = _paths(tester);
-    expect(paths.where((p) => p.contains('_surprise')), hasLength(4),
-        reason: 'haul cargo surprises all: $paths');
+    expect(paths.where((p) => p.contains('coral_smile')), hasLength(4),
+        reason: 'haul cargo smiles all: $paths');
+    expect(paths.any((p) => p.contains('_surprise')), isFalse, reason: '$paths');
 
     const w = CharacterWidget(
       type: CharacterType.coral,
