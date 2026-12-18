@@ -1,0 +1,395 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "url": "assets/AssetManifest.1c2547c7.bin",
+      "hash": "1c2547c7",
+      "size": 4232,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/AssetManifest.bin.ee8eb54f.json",
+      "hash": "ee8eb54f",
+      "size": 5646,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/FontManifest.17eb0347.json",
+      "hash": "17eb0347",
+      "size": 226,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/NOTICES.d3823161",
+      "hash": "d3823161",
+      "size": 1382996,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/background/background.b664c6b8.jpg",
+      "hash": "b664c6b8",
+      "size": 72425,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/amber.8d5622cd.png",
+      "hash": "8d5622cd",
+      "size": 26325,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/amber_smile.6d3fbe1b.png",
+      "hash": "6d3fbe1b",
+      "size": 27119,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/amber_surprise.2d9e9460.png",
+      "hash": "2d9e9460",
+      "size": 30143,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/aqua.813dbe3c.png",
+      "hash": "813dbe3c",
+      "size": 30958,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/aqua_smile.88a50cc5.png",
+      "hash": "88a50cc5",
+      "size": 31635,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/aqua_surprise.e15562b8.png",
+      "hash": "e15562b8",
+      "size": 33775,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/coral.c37a16f1.png",
+      "hash": "c37a16f1",
+      "size": 28897,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/coral_smile.f813749f.png",
+      "hash": "f813749f",
+      "size": 30409,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/coral_surprise.d0981842.png",
+      "hash": "d0981842",
+      "size": 32264,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/lime.27432571.png",
+      "hash": "27432571",
+      "size": 23956,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/lime_smile.7843a19b.png",
+      "hash": "7843a19b",
+      "size": 24539,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/lime_surprise.08d4deca.png",
+      "hash": "08d4deca",
+      "size": 27477,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/mint.7abb67e4.png",
+      "hash": "7abb67e4",
+      "size": 28142,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/mint_smile.02f38d6a.png",
+      "hash": "02f38d6a",
+      "size": 28923,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/mint_surprise.13ab7f83.png",
+      "hash": "13ab7f83",
+      "size": 31149,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/rose.1bb7187b.png",
+      "hash": "1bb7187b",
+      "size": 29534,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/rose_smile.b07e4dbb.png",
+      "hash": "b07e4dbb",
+      "size": 29930,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/rose_surprise.e290e152.png",
+      "hash": "e290e152",
+      "size": 32523,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/sky.2d964235.png",
+      "hash": "2d964235",
+      "size": 26396,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/sky_smile.50acdfa6.png",
+      "hash": "50acdfa6",
+      "size": 27602,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/sky_surprise.fcd2f803.png",
+      "hash": "fcd2f803",
+      "size": 28771,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/violet.4e68a7be.png",
+      "hash": "4e68a7be",
+      "size": 28113,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/violet_smile.6dfd22b4.png",
+      "hash": "6dfd22b4",
+      "size": 28673,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/characters/violet_surprise.45aadefd.png",
+      "hash": "45aadefd",
+      "size": 32452,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/crane/2.0x/claw_closed.3feaa9b2.png",
+      "hash": "3feaa9b2",
+      "size": 36959,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/crane/2.0x/claw_open.cb1f3a8e.png",
+      "hash": "cb1f3a8e",
+      "size": 90416,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/crane/2.0x/rail.89659a35.png",
+      "hash": "89659a35",
+      "size": 1345,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/crane/3.0x/claw_closed.d93dbabc.png",
+      "hash": "d93dbabc",
+      "size": 64795,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/crane/3.0x/claw_open.e5c5e297.png",
+      "hash": "e5c5e297",
+      "size": 116227,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/crane/3.0x/rail.5a7eefbf.png",
+      "hash": "5a7eefbf",
+      "size": 1980,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/crane/claw_closed.ce52edb7.png",
+      "hash": "ce52edb7",
+      "size": 14366,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/crane/claw_open.7ac1b552.png",
+      "hash": "7ac1b552",
+      "size": 69051,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/crane/rail.a64752cc.png",
+      "hash": "a64752cc",
+      "size": 2061,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/rocket/flame.d71a48f2.png",
+      "hash": "d71a48f2",
+      "size": 155816,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/rocket/front.35d0486c.png",
+      "hash": "35d0486c",
+      "size": 1005870,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/villains/v1_walk01.7322ed40.png",
+      "hash": "7322ed40",
+      "size": 43609,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/villains/v1_walk02.b18e1666.png",
+      "hash": "b18e1666",
+      "size": 39703,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/villains/v2_walk01.85b40407.png",
+      "hash": "85b40407",
+      "size": 43748,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/villains/v2_walk02.e76fd846.png",
+      "hash": "e76fd846",
+      "size": 40809,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/villains/v3_walk01.1ca21ffd.png",
+      "hash": "1ca21ffd",
+      "size": 47539,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/villains/v3_walk02.e348e07f.png",
+      "hash": "e348e07f",
+      "size": 44454,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/villains/v4_walk01.7026f90d.png",
+      "hash": "7026f90d",
+      "size": 46770,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/villains/v4_walk02.72a618ca.png",
+      "hash": "72a618ca",
+      "size": 49278,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/villains/v5_walk01.74abd780.png",
+      "hash": "74abd780",
+      "size": 88882,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/assets/villains/v5_walk02.67e0d623.png",
+      "hash": "67e0d623",
+      "size": 85359,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/fonts/MaterialIcons-Regular.0c9658f3.otf",
+      "hash": "0c9658f3",
+      "size": 2132,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/packages/cupertino_icons/assets/CupertinoIcons.9d8d1c5e.ttf",
+      "hash": "9d8d1c5e",
+      "size": 844,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/shaders/ink_sparkle.2dca5ab9.frag",
+      "hash": "2dca5ab9",
+      "size": 8890,
+      "urlHashed": true
+    },
+    {
+      "url": "assets/shaders/stretch_effect.ab412f07.frag",
+      "hash": "ab412f07",
+      "size": 6737,
+      "urlHashed": true
+    },
+    {
+      "url": "favicon.png",
+      "hash": "7ab2525f",
+      "size": 917,
+      "urlHashed": false
+    },
+    {
+      "url": "flutter.js",
+      "hash": "d2e7708f",
+      "size": 13169,
+      "urlHashed": false
+    },
+    {
+      "url": "flutter_bootstrap.js",
+      "hash": "12222c36",
+      "size": 14582,
+      "urlHashed": false
+    },
+    {
+      "url": "icons/Icon-192.png",
+      "hash": "3dce9907",
+      "size": 5292,
+      "urlHashed": false
+    },
+    {
+      "url": "icons/Icon-512.png",
+      "hash": "baccb205",
+      "size": 8252,
+      "urlHashed": false
+    },
+    {
+      "url": "icons/Icon-maskable-192.png",
+      "hash": "d2c842e2",
+      "size": 5594,
+      "urlHashed": false
+    },
+    {
+      "url": "icons/Icon-maskable-512.png",
+      "hash": "6aee06cd",
+      "size": 20998,
+      "urlHashed": false
+    },
+    {
+      "url": "index.html",
+      "hash": "17face5e",
+      "size": 1201,
+      "urlHashed": false
+    },
+    {
+      "url": "main.dart.7ca0ab83.js",
+      "hash": "7ca0ab83",
+      "size": 2354340,
+      "urlHashed": true
+    },
+    {
+      "url": "manifest.json",
+      "hash": "fd80f9dd",
+      "size": 916,
+      "urlHashed": false
+    },
+    {
+      "url": "version.json",
+      "hash": "8b76dfef",
+      "size": 90,
+      "urlHashed": false
+    }
+  ]
+}

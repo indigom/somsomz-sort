@@ -42,7 +42,9 @@ class CapsuleWidget extends StatelessWidget {
   /// Completed capsule celebrating (glow + smiling faces). No checkmark.
   final bool activated;
 
-  /// Crane-hauled cargo: characters show surprise faces (not smile).
+  /// Shocked faces while selected.
+  /// When [selected], only the liftable top-run gets surprise; seated stay idle.
+  /// Wins over celebrate smile when both would apply.
   final bool surprised;
 
   /// Short illegal-target feedback (shake + red flash).
@@ -76,8 +78,7 @@ class CapsuleWidget extends StatelessWidget {
       return SizedBox(width: width, height: height);
     }
 
-    // Surprise haul wins over complete-celebrate. Otherwise a complete
-    // snapshot (crane cargo) would keep smile/activated faces forever.
+    // Surprise (selection) wins over complete-celebrate smile.
     final showActivated = !surprised && (activated || capsule.isComplete);
     final asset = showActivated ? art.activatedAsset : art.idleAsset;
     final topRun = capsule.topRunLength;
@@ -207,25 +208,36 @@ class CapsuleWidget extends StatelessWidget {
                       children: [
                         for (var i = 0; i < n; i++)
                           if (i < hideFrom)
-                            Positioned(
-                              left: (contentW - fittedChar) / 2,
-                              bottom: stack.stackBottom(i, n),
-                              child: CharacterWidget(
-                                key: ValueKey(
-                                  'char-$i-${capsule.characters[i].name}-'
-                                  '${surprised ? 'surprise' : showActivated ? 'smile' : 'idle'}',
+                            () {
+                              final inTopRun = capsule.isInTopRun(i);
+                              // Selection: only the liftable (rising) top-run
+                              // gets surprise; seated chars stay idle.
+                              final faceSurprised =
+                                  surprised && (!selected || inTopRun);
+                              final faceExpr = faceSurprised
+                                  ? 'surprise'
+                                  : showActivated
+                                      ? 'smile'
+                                      : 'idle';
+                              return Positioned(
+                                left: (contentW - fittedChar) / 2,
+                                bottom: stack.stackBottom(i, n),
+                                child: CharacterWidget(
+                                  key: ValueKey(
+                                    'char-$i-${capsule.characters[i].name}-'
+                                    '$faceExpr',
+                                  ),
+                                  type: capsule.characters[i],
+                                  size: fittedChar,
+                                  lifted: selected && inTopRun,
+                                  groupSelected:
+                                      selected && inTopRun && topRun > 1,
+                                  sticky: capsule.sticksToAbove(i),
+                                  smiling: showActivated,
+                                  surprised: faceSurprised,
                                 ),
-                                type: capsule.characters[i],
-                                size: fittedChar,
-                                lifted: selected && capsule.isInTopRun(i),
-                                groupSelected: selected &&
-                                    capsule.isInTopRun(i) &&
-                                    topRun > 1,
-                                sticky: capsule.sticksToAbove(i),
-                                smiling: showActivated,
-                                surprised: surprised,
-                              ),
-                            ),
+                              );
+                            }(),
                       ],
                     ),
                   ),

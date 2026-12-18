@@ -9,7 +9,7 @@ import 'package:magic_sort/ui/widgets/capsule_widget.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('surprised complete capsule paints surprise assets, not smile',
+  testWidgets('surprised capsule paints surprise assets, not smile',
       (tester) async {
     final capsule = Capsule(
       capacity: 4,

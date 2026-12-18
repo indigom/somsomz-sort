@@ -14,15 +14,17 @@ import '../../game/models/character_type.dart';
 /// - rose ← char3 pink hat
 /// - mint ← char1 leopard-beige hat
 ///
-/// Surprise faces (`*_surprise.png`) show while the crane hauls that capsule.
+/// Surprise faces (`*_surprise.png`) show on the liftable top-run while a
+/// capsule is selected; idle returns on deselect / after drop. Completed
+/// capsules keep smile faces (`*_smile.png`) through celebrate and crane haul.
 ///
 /// [primary]/[secondary] track hat colors so glow/markers stay distinguishable.
 ///
 /// Bump [rasterArtRevision] whenever bundled PNG bytes change so web builds
 /// mint a new AssetManifest / service-worker hash and drop stale faces.
 class CharacterArt {
-  /// Raster pack revision (v5 = visible haul surprise + SW cache bust).
-  static const int rasterArtRevision = 5;
+  /// Raster pack revision (v7 = remapped surprise art from 놀람.zip).
+  static const int rasterArtRevision = 7;
   const CharacterArt({
     required this.emoji,
     required this.primary,
@@ -52,7 +54,7 @@ class CharacterArt {
   /// Placeholder surprise glyph when [surpriseAssetPath] is null.
   final String surpriseEmoji;
 
-  /// Shocked face while crane-hauling, e.g. `assets/characters/aqua_surprise.png`.
+  /// Shocked face while selected, e.g. `assets/characters/aqua_surprise.png`.
   final String? surpriseAssetPath;
 
   bool get hasRasterArt =>

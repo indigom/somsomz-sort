@@ -38,10 +38,11 @@ Future<void> _save(GlobalKey key, String path) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('controller auto-hauls; board+cargo use *_surprise.png',
+  testWidgets('controller auto-hauls; completed capsule keeps *_smile.png',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final out = Directory('/opt/cursor/artifacts/surprise-debug')
+    final out = Directory(
+        '/cursor/stores/bc-b364de72-f878-4fd0-8b45-2852ed9f405f/media/surprise-haul')
       ..createSync(recursive: true);
 
     await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
@@ -94,9 +95,6 @@ void main() {
               builder: (context, c, _) {
                 final fx = c.loadFx;
                 final board = c.state!.capsules[0];
-                final haulSurprised = fx != null &&
-                    fx.index == 0 &&
-                    fx.phase == CapsuleLoadPhase.hauling;
                 final boardCapsule =
                     (board.loaded && fx != null) ? fx.capsule : board;
                 return Row(
@@ -107,8 +105,8 @@ void main() {
                       child: CapsuleWidget(
                         capsule: boardCapsule,
                         selected: false,
-                        activated: boardCapsule.isComplete && !haulSurprised,
-                        surprised: haulSurprised,
+                        activated: boardCapsule.isComplete,
+                        surprised: false,
                         width: 72,
                         height: 220,
                         characterSize: 40,
@@ -123,8 +121,8 @@ void main() {
                         child: CapsuleWidget(
                           capsule: fx.capsule,
                           selected: false,
-                          activated: false,
-                          surprised: true,
+                          activated: fx.capsule.isComplete,
+                          surprised: false,
                           width: 72,
                           height: 220,
                           characterSize: 40,
@@ -153,27 +151,26 @@ void main() {
     await tester.runAsync(
         () => _save(boardKey, '${out.path}/live-celebrate-smile.png'));
 
-    // Controller timer advances celebrate → haul (no GameScreen build timer).
     await tester.pump(CapsuleLoadFxTiming.celebrate);
     await tester.pump();
     expect(controller.loadFx!.phase, CapsuleLoadPhase.hauling);
 
     paths = _assetPaths(tester);
     expect(
-      paths.where((p) => p.contains('_surprise')).length,
-      greaterThanOrEqualTo(4),
-      reason: 'haul paths=$paths',
+      paths.where((p) => p.contains('coral_smile')).length,
+      greaterThanOrEqualTo(8),
+      reason: 'haul board+cargo smile paths=$paths',
     );
-    expect(paths.any((p) => p.contains('_smile')), isFalse, reason: '$paths');
+    expect(paths.any((p) => p.contains('_surprise')), isFalse, reason: '$paths');
     expect(
-      find.bySemanticsLabel(RegExp(r'character coral surprised')),
+      find.bySemanticsLabel(RegExp(r'character coral smiling')),
       findsWidgets,
     );
 
     await tester.runAsync(
-        () => _save(boardKey, '${out.path}/live-haul-surprise-board.png'));
+        () => _save(boardKey, '${out.path}/live-haul-smile-board.png'));
     await tester.runAsync(
-        () => _save(cargoKey, '${out.path}/live-haul-surprise-cargo.png'));
+        () => _save(cargoKey, '${out.path}/live-haul-smile-cargo.png'));
 
     const w = CharacterWidget(
       type: CharacterType.coral,

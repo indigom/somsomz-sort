@@ -332,11 +332,9 @@ class _CraneOverlayState extends State<CraneOverlay>
                       key: const ValueKey('crane-cargo-capsule'),
                       capsule: haul.capsule,
                       selected: false,
-                      // Cargo must not stay on celebrate/smile — complete
-                      // snapshots would otherwise keep activated faces.
-                      activated: false,
-                      // Haul transit: shocked faces (idle again after drop).
-                      surprised: true,
+                      // Completed cargo stays on celebrate smile through pickup.
+                      activated: haul.capsule.isComplete,
+                      surprised: false,
                       width: cargoW,
                       height: cargoH,
                       characterSize: haul.characterSize * cargoScale,
