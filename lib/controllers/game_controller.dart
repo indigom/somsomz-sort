@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../game/fx/capsule_load_fx.dart';
 import '../game/fx/character_land.dart';
 import '../game/level_config.dart';
+import '../game/logic/board_shuffle.dart';
 import '../game/logic/game_engine.dart';
 import '../game/logic/level_generator.dart';
 import '../game/models/capsule.dart';
@@ -203,6 +204,40 @@ class GameController extends ChangeNotifier {
   void restartLevel() {
     final level = _state?.level ?? 1;
     startLevel(level);
+  }
+
+  /// True when the current board can be reshuffled in place.
+  bool get canShuffle {
+    final current = _state;
+    if (current == null || !current.isPlaying) return false;
+    if (_pendingWin || isBoardLocked || hasPendingLoadFx) return false;
+    if (isAwaitingClearPresentation) return false;
+    if (current.capsules.any((c) => c.isComplete)) return false;
+    var movable = 0;
+    for (final capsule in current.capsules) {
+      if (!capsule.loaded) movable += capsule.characters.length;
+    }
+    return movable >= 2;
+  }
+
+  /// Keep tube fill heights and reshuffle character positions.
+  ///
+  /// The timer keeps running. A successful shuffle can be undone once, like a
+  /// pour. Returns false when the board stays unchanged.
+  bool shuffleBoard() {
+    final current = _state;
+    if (current == null || !canShuffle) return false;
+
+    final next = BoardShuffle(
+      maxStates: _generator.solverMaxStatesForTest(current.level),
+    ).shuffle(current);
+    if (next == null) return false;
+
+    _undoSnapshot = UndoSnapshot.fromState(current);
+    _queuedTap = null;
+    _state = next.copyWith(undoAvailable: true);
+    notifyListeners();
+    return true;
   }
 
   void tapCapsule(int index) {
