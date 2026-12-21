@@ -23,7 +23,7 @@ flutter analyze
 - **100 levels** with ramping types (3→8), capsule count, scramble depth, and timer
 - Solvable level generation (reverse-scramble from solved state)
 - Level select with local progress (`shared_preferences`)
-- Undo once per level; restart; shuffle characters in place; Korean UI copy
+- Undo once per level; restart; shuffle the opening deal before the first pour; Korean UI copy
 - Placeholder character art via `CharacterArt` mapping — set `assetPath` / swap
   `CharacterWidget` rendering when real art lands under `assets/`
 

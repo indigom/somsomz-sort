@@ -7,6 +7,10 @@ import 'package:magic_sort/game/progress/progress_store.dart';
 import 'package:magic_sort/ui/audio/sfx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+String _board(GameController controller) => controller.state!.capsules
+    .map((c) => c.characters.map((t) => t.name).join(','))
+    .join('|');
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -25,7 +29,7 @@ void main() {
     controller.disposeController();
   });
 
-  test('shuffle keeps the timer and can be undone once', () {
+  test('opening shuffle keeps the timer and does not spend undo', () {
     controller.debugLoadState(
       const GameState(
         level: 1,
@@ -52,33 +56,42 @@ void main() {
         timerSecondsTotal: 90,
         loadedCount: 0,
         targetLoadCount: 2,
-        undoAvailable: false,
+        undoAvailable: true,
       ),
     );
 
-    final before = controller.state!.capsules
-        .map((c) => c.characters.map((t) => t.name).join(','))
-        .join('|');
+    final before = _board(controller);
     expect(controller.canShuffle, isTrue);
     expect(controller.shuffleBoard(), isTrue);
 
     final after = controller.state!;
     expect(after.timerSecondsRemaining, 55);
     expect(after.undoAvailable, isTrue);
+    expect(controller.debugHasUndoSnapshot, isFalse);
     expect(
       after.capsules.map((c) => c.characters.length).toList(),
       [4, 4, 0],
     );
-    final shuffled = after.capsules
-        .map((c) => c.characters.map((t) => t.name).join(','))
-        .join('|');
-    expect(shuffled, isNot(before));
+    expect(_board(controller), isNot(before));
+    expect(controller.canShuffle, isTrue);
+  });
 
-    controller.undo();
-    final restored = controller.state!.capsules
-        .map((c) => c.characters.map((t) => t.name).join(','))
-        .join('|');
-    expect(restored, before);
-    expect(controller.state!.undoAvailable, isFalse);
+  test('shuffle locks after the first pour and returns after restart', () {
+    controller.startLevel(1);
+    expect(controller.canShuffle, isTrue);
+
+    final moves = controller.engine.legalMoves(controller.state!.capsules);
+    expect(moves, isNotEmpty);
+    controller.tapCapsule(moves.first.from);
+    controller.tapCapsule(moves.first.to);
+    controller.completeCharacterJump();
+
+    expect(controller.state!.lastMove, isNotNull);
+    expect(controller.canShuffle, isFalse);
+    expect(controller.shuffleBoard(), isFalse);
+
+    controller.restartLevel();
+    expect(controller.state!.lastMove, isNull);
+    expect(controller.canShuffle, isTrue);
   });
 }

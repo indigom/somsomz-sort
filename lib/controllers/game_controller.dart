@@ -206,13 +206,18 @@ class GameController extends ChangeNotifier {
     startLevel(level);
   }
 
-  /// True when the current board can be reshuffled in place.
+  /// True before the first pour of this attempt, including after a restart.
+  ///
+  /// A pour locks shuffle until the player restarts or undoes back to the
+  /// opening board. Shuffle is for trying a new opening combination, not for
+  /// changing a board that is already in play.
   bool get canShuffle {
     final current = _state;
     if (current == null || !current.isPlaying) return false;
     if (_pendingWin || isBoardLocked || hasPendingLoadFx) return false;
     if (isAwaitingClearPresentation) return false;
-    if (current.capsules.any((c) => c.isComplete)) return false;
+    if (current.lastMove != null || current.loadedCount > 0) return false;
+    if (current.capsules.any((c) => c.isComplete || c.loaded)) return false;
     var movable = 0;
     for (final capsule in current.capsules) {
       if (!capsule.loaded) movable += capsule.characters.length;
@@ -220,10 +225,10 @@ class GameController extends ChangeNotifier {
     return movable >= 2;
   }
 
-  /// Keep tube fill heights and reshuffle character positions.
+  /// Reshuffle the opening deal. Tube fill heights stay the same.
   ///
-  /// The timer keeps running. A successful shuffle can be undone once, like a
-  /// pour. Returns false when the board stays unchanged.
+  /// The timer keeps running. Shuffle does not spend the level's one undo.
+  /// Returns false when the board stays unchanged.
   bool shuffleBoard() {
     final current = _state;
     if (current == null || !canShuffle) return false;
@@ -233,9 +238,8 @@ class GameController extends ChangeNotifier {
     ).shuffle(current);
     if (next == null) return false;
 
-    _undoSnapshot = UndoSnapshot.fromState(current);
     _queuedTap = null;
-    _state = next.copyWith(undoAvailable: true);
+    _state = next.copyWith(undoAvailable: current.undoAvailable);
     notifyListeners();
     return true;
   }

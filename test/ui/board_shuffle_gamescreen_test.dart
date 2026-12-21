@@ -18,7 +18,7 @@ String _board(GameController controller) => controller.state!.capsules
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('섞기 keeps tube heights and 되돌리기 restores the board',
+  testWidgets('opening 섞기 keeps tube heights and locks after a pour',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -58,7 +58,7 @@ void main() {
         timerSecondsTotal: 90,
         loadedCount: 0,
         targetLoadCount: 2,
-        undoAvailable: false,
+        undoAvailable: true,
       ),
     );
 
@@ -87,11 +87,18 @@ void main() {
       [4, 4, 0],
     );
     expect(controller.state!.timerSecondsRemaining, 70);
-    expect(controller.state!.undoAvailable, isTrue);
+    expect(controller.canShuffle, isTrue);
 
-    await tester.tap(find.text('되돌리기'));
+    final moves = controller.engine.legalMoves(controller.state!.capsules);
+    controller.tapCapsule(moves.first.from);
+    controller.tapCapsule(moves.first.to);
+    controller.completeCharacterJump();
     await tester.pump();
-    expect(_board(controller), before);
+    expect(controller.canShuffle, isFalse);
+
+    await tester.tap(find.text('다시하기'));
+    await tester.pump();
+    expect(controller.canShuffle, isTrue);
   });
 
   testWidgets('action chips stay on screen at a narrow width', (tester) async {

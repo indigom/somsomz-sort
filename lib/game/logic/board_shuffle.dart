@@ -55,7 +55,6 @@ class BoardShuffle {
       capsules: nextCapsules,
       clearSelection: true,
       clearLastMove: true,
-      undoAvailable: true,
       outcome: LevelOutcome.playing,
     );
   }
