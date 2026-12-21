@@ -43,9 +43,13 @@ void main() {
     }
   });
 
-  test('Sfx asset hooks prefer mp3 with ogg/wav fallbacks', () {
-    expect(Sfx.primaryPubspecPath, 'assets/audio/woohoo.mp3');
-    expect(Sfx.primaryAsset, 'audio/woohoo.mp3');
-    expect(Sfx.fallbackAssets, containsAll(['audio/woohoo.ogg', 'audio/woohoo.wav']));
+  test('SFX assets are the bundled mp3 cues', () {
+    expect(Sfx.bgmAsset, 'audio/bgm_loop.mp3');
+    expect(Sfx.choiceAsset, 'audio/choice.mp3');
+    expect(Sfx.collectFailAsset, 'audio/collect_fail.mp3');
+    expect(Sfx.collectSuccessAsset, 'audio/collect_success.mp3');
+    expect(Sfx.craneMovementAsset, 'audio/crane_movement.mp3');
+    expect(Sfx.missionFailedAsset, 'audio/mission_failed.mp3');
+    expect(Sfx.missionSuccessAsset, 'audio/mission_success.mp3');
   });
 }
