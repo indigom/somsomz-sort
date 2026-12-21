@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -185,6 +187,7 @@ class _GameScreenState extends State<GameScreen> {
     _handledOutcome = state.outcome;
 
     if (state.isWon) {
+      unawaited(controller.sfx.playMissionSuccess());
       showSuccessDialog(
         context: context,
         onReplay: () {
@@ -202,6 +205,7 @@ class _GameScreenState extends State<GameScreen> {
         },
       );
     } else if (state.outcome == LevelOutcome.failedTimeout) {
+      unawaited(controller.sfx.playMissionFailed());
       showFailDialog(
         context: context,
         reason: '시간이 다 되었습니다. 악당들이 로켓에 도착했습니다!',
@@ -212,6 +216,7 @@ class _GameScreenState extends State<GameScreen> {
         onExit: () => Navigator.of(context).pop(),
       );
     } else if (state.outcome == LevelOutcome.failedDeadEnd) {
+      unawaited(controller.sfx.playMissionFailed());
       showFailDialog(
         context: context,
         reason: '더 이상 옮길 수 있는 이동이 없습니다.',

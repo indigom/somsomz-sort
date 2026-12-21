@@ -169,7 +169,7 @@ class GameController extends ChangeNotifier {
 
   Future<void> setSoundEnabled(bool enabled) async {
     _soundEnabled = enabled;
-    _sfx.soundEnabled = enabled;
+    await _sfx.setSoundEnabled(enabled);
     await _progress.setSoundEnabled(enabled);
     notifyListeners();
   }
@@ -272,6 +272,7 @@ class GameController extends ChangeNotifier {
 
     if (current.selectedIndex == null) {
       if (capsule.isEmpty) return false;
+      unawaited(_sfx.playChoice());
       _applyState(current.copyWith(selectedIndex: index));
       return true;
     }
@@ -289,6 +290,7 @@ class GameController extends ChangeNotifier {
 
     if (current.selectedIndex == null) {
       if (capsule.isEmpty) return;
+      unawaited(_sfx.playChoice());
       _applyState(current.copyWith(selectedIndex: index));
       return;
     }
@@ -328,6 +330,7 @@ class GameController extends ChangeNotifier {
   }
 
   void _pulseReject(int index) {
+    unawaited(_sfx.playCollectFail());
     _rejectTimer?.cancel();
     _rejectTargetIndex = index;
     _rejectPulse++;
@@ -385,6 +388,7 @@ class GameController extends ChangeNotifier {
     if (current == null) return;
 
     fx.phase = CapsuleLoadPhase.hauling;
+    unawaited(_sfx.playCraneMovement());
     notifyListeners();
   }
 
@@ -520,7 +524,7 @@ class GameController extends ChangeNotifier {
     }
 
     _loadFx = next;
-    unawaited(_sfx.playWoohoo());
+    unawaited(_sfx.playCollectSuccess());
     _scheduleCelebrateHaul();
   }
 

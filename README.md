@@ -24,6 +24,7 @@ flutter analyze
 - Solvable level generation (reverse-scramble from solved state)
 - Level select with local progress (`shared_preferences`)
 - Undo once per level; restart; shuffle the opening deal before the first pour; Korean UI copy
+- Looping BGM and cues for select, failed pour, completed capsule, crane haul, and level result
 - Placeholder character art via `CharacterArt` mapping — set `assetPath` / swap
   `CharacterWidget` rendering when real art lands under `assets/`
 

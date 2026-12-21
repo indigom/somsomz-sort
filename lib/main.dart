@@ -41,6 +41,15 @@ class MagicSortApp extends StatelessWidget {
       title: 'Magic Sort',
       debugShowCheckedModeBanner: false,
       theme: MagicSortTheme.dark,
+      builder: (context, child) {
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) {
+            context.read<GameController>().noteUserGesture();
+          },
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const _CharacterArtBootstrap(child: HomeScreen()),
     );
   }
