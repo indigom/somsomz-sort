@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../game/fx/capsule_load_fx.dart';
 import '../game/fx/character_land.dart';
 import '../game/level_config.dart';
+import '../game/logic/board_shuffle.dart';
 import '../game/logic/game_engine.dart';
 import '../game/logic/level_generator.dart';
 import '../game/models/capsule.dart';
@@ -203,6 +204,44 @@ class GameController extends ChangeNotifier {
   void restartLevel() {
     final level = _state?.level ?? 1;
     startLevel(level);
+  }
+
+  /// True before the first pour of this attempt, including after a restart.
+  ///
+  /// A pour locks shuffle until the player restarts or undoes back to the
+  /// opening board. Shuffle is for trying a new opening combination, not for
+  /// changing a board that is already in play.
+  bool get canShuffle {
+    final current = _state;
+    if (current == null || !current.isPlaying) return false;
+    if (_pendingWin || isBoardLocked || hasPendingLoadFx) return false;
+    if (isAwaitingClearPresentation) return false;
+    if (current.lastMove != null || current.loadedCount > 0) return false;
+    if (current.capsules.any((c) => c.isComplete || c.loaded)) return false;
+    var movable = 0;
+    for (final capsule in current.capsules) {
+      if (!capsule.loaded) movable += capsule.characters.length;
+    }
+    return movable >= 2;
+  }
+
+  /// Reshuffle the opening deal. Tube fill heights stay the same.
+  ///
+  /// The timer keeps running. Shuffle does not spend the level's one undo.
+  /// Returns false when the board stays unchanged.
+  bool shuffleBoard() {
+    final current = _state;
+    if (current == null || !canShuffle) return false;
+
+    final next = BoardShuffle(
+      maxStates: _generator.solverMaxStatesForTest(current.level),
+    ).shuffle(current);
+    if (next == null) return false;
+
+    _queuedTap = null;
+    _state = next.copyWith(undoAvailable: current.undoAvailable);
+    notifyListeners();
+    return true;
   }
 
   void tapCapsule(int index) {

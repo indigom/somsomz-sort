@@ -119,7 +119,9 @@ class _GameScreenState extends State<GameScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
                     children: [
                       _ActionChip(
                         icon: Icons.undo,
@@ -130,7 +132,6 @@ class _GameScreenState extends State<GameScreen> {
                             !controller.isAwaitingClearPresentation,
                         onTap: controller.undo,
                       ),
-                      const SizedBox(width: 10),
                       _ActionChip(
                         icon: Icons.refresh,
                         label: '다시하기',
@@ -139,6 +140,12 @@ class _GameScreenState extends State<GameScreen> {
                           _handledOutcome = null;
                           controller.restartLevel();
                         },
+                      ),
+                      _ActionChip(
+                        icon: Icons.shuffle,
+                        label: '섞기',
+                        enabled: controller.canShuffle,
+                        onTap: controller.shuffleBoard,
                       ),
                     ],
                   ),
@@ -529,6 +536,7 @@ class _ActionChip extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, size: 18, color: MagicSortTheme.starlight),
                 const SizedBox(width: 6),
