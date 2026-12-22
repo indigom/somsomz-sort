@@ -313,6 +313,10 @@ class GameController extends ChangeNotifier {
         _applyState(current.copyWith(clearSelection: true));
         return;
       }
+      // Play as soon as the pour seals the tube — not after the jump arc.
+      if (next.capsules[index].isComplete) {
+        unawaited(_sfx.playCollectSuccess());
+      }
       // Immediate board apply + group jump lock (duration scales with count).
       _jump = CharacterJump(
         from: from,
@@ -524,7 +528,6 @@ class GameController extends ChangeNotifier {
     }
 
     _loadFx = next;
-    unawaited(_sfx.playCollectSuccess());
     _scheduleCelebrateHaul();
   }
 
