@@ -1,6 +1,6 @@
 import '../crane/crane_motion.dart';
 
-/// Timing for celebrate (smile + sound) before the crane hauls the capsule.
+/// Timing for celebrate (smile) before the crane hauls the capsule.
 class CapsuleLoadFxTiming {
   const CapsuleLoadFxTiming._();
 
@@ -16,7 +16,7 @@ class CapsuleLoadFxTiming {
 
 /// Phases of one completed-capsule load presentation.
 enum CapsuleLoadPhase {
-  /// Glow + smile + woohoo; capsule still on the board until haul begins.
+  /// Glow + smile; capsule still on the board until haul begins.
   celebrate,
 
   /// Crane picks up the capsule and drops it into the rocket.

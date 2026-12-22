@@ -78,8 +78,11 @@ void main() {
     controller.tapCapsule(2);
     controller.tapCapsule(1);
     controller.tapCapsule(0);
-    controller.completeCharacterJump();
+    // Success cue fires when the pour seals the tube, before the jump ends.
     expect(sfx.played, contains('collect-success'));
+    expect(controller.state!.capsules[0].isComplete, isTrue);
+
+    controller.completeCharacterJump();
     expect(controller.loadFx!.phase, CapsuleLoadPhase.celebrate);
 
     await Future<void>.delayed(CapsuleLoadFxTiming.celebrate);
