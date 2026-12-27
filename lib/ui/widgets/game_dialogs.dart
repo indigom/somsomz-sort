@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../ranking/format_clear_time.dart';
 import '../theme.dart';
 
 /// Compact outcome sheet anchored bottom-left so the right-side rocket
@@ -8,11 +9,15 @@ Future<void> showSuccessDialog({
   required BuildContext context,
   required VoidCallback onNext,
   required VoidCallback onReplay,
+  int? clearSeconds,
 }) {
   return _showOutcomeSheet(
     context: context,
     title: '레벨 클리어! 🚀',
-    body: '모든 캡슐이 로켓에 실렸습니다. 발사 준비 완료!',
+    body: [
+      '모든 캡슐이 로켓에 실렸습니다. 발사 준비 완료!',
+      if (clearSeconds != null) '클리어 시간 ${formatClearTime(clearSeconds)}',
+    ].join('\n'),
     titleColor: MagicSortTheme.starlight,
     secondaryLabel: '다시하기',
     primaryLabel: '다음 레벨',

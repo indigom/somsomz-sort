@@ -36,11 +36,12 @@ class GameState {
       outcome == LevelOutcome.failedTimeout ||
       outcome == LevelOutcome.failedDeadEnd;
 
+  int get elapsedSeconds => timerSecondsTotal - timerSecondsRemaining;
+
   /// 0.0 at start → 1.0 when time is up (villains reach the rocket).
   double get villainProgress {
     if (timerSecondsTotal <= 0) return 1;
-    final elapsed = timerSecondsTotal - timerSecondsRemaining;
-    return (elapsed / timerSecondsTotal).clamp(0.0, 1.0);
+    return (elapsedSeconds / timerSecondsTotal).clamp(0.0, 1.0);
   }
 
   Set<CharacterType> get activeTypes {
