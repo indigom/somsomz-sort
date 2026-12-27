@@ -1,52 +1,47 @@
-import { createHash, randomInt, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { sql, transaction } from "./db.js";
 import { HttpError } from "./http.js";
+import { nicknameKey, parseNickname, publicNickname } from "./nickname.js";
 import { TOTAL_LEVELS, isPlausibleClear, isValidLevel, scoreOf } from "./rules.js";
 
 export const RANKING_LIMIT = 100;
 export const MAX_NEW_PLAYERS_PER_HOUR = 1000;
 
 // No 0/O, 1/I/L or U, so a handwritten code reads back unambiguously.
-const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
-const CODE_LENGTH = 12;
-const NICKNAME = /^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u;
-
-export function normalizeNickname(value) {
-  if (typeof value !== "string") throw new HttpError(400, "invalid_nickname");
-  const nickname = value.normalize("NFC").trim().replace(/\s+/g, " ");
-  const length = [...nickname].length;
-  if (length < 2 || length > 12 || !NICKNAME.test(nickname)) {
-    throw new HttpError(400, "invalid_nickname");
-  }
-  return nickname;
-}
-
-function newCode() {
-  let code = "";
-  for (let i = 0; i < CODE_LENGTH; i++) {
-    if (i > 0 && i % 4 === 0) code += "-";
-    code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
-  }
-  return code;
-}
-
-function hashCode(code) {
+// RankingController in lib/ranking/ makes the codes.
+const CODE = /^[2-9A-HJKMNP-TV-Z]{12}$/;
+function hashCode(code, invalid = new HttpError(401, "unknown_code")) {
   const compact = String(code ?? "").toUpperCase().replace(/[\s-]/g, "");
-  if (compact.length !== CODE_LENGTH) throw new HttpError(401, "unknown_code");
+  if (!CODE.test(compact)) throw invalid;
   return createHash("sha256").update(compact).digest("hex");
 }
 
-export async function registerPlayer(nicknameInput) {
-  const nickname = normalizeNickname(nicknameInput);
+/**
+ * Creates a player who will be recognised by `code`.
+ *
+ * The client makes the code so that a retry after a lost response is
+ * recognised, instead of finding its own nickname taken.
+ */
+export async function registerPlayer(body) {
+  const nickname = parseNickname(body?.nickname);
+  const key = nicknameKey(nickname);
+  const codeHash = hashCode(body?.code, new HttpError(400, "invalid_code"));
   const [{ count }] = await sql(
     "select count(*)::int as count from players where created_at > now() - interval '1 hour'",
   );
   if (count >= MAX_NEW_PLAYERS_PER_HOUR) throw new HttpError(429, "too_many_players");
 
-  const id = randomUUID();
-  const code = newCode();
-  await sql("insert into players (id, nickname, code_hash) values ($1, $2, $3)", [id, nickname, hashCode(code)]);
-  return { id, nickname, code };
+  await sql(
+    `insert into players (id, nickname, nickname_key, code_hash) values ($1, $2, $3, $4)
+     on conflict do nothing`,
+    [randomUUID(), nickname, key, codeHash],
+  );
+  const [player] = await sql(
+    "select id, nickname from players where nickname_key = $1 and code_hash = $2",
+    [key, codeHash],
+  );
+  if (!player) throw new HttpError(409, "nickname_taken");
+  return player;
 }
 
 /** The caller's own profile, records and rank. */
@@ -59,7 +54,7 @@ export async function readMe(code) {
   );
   return {
     id: player.id,
-    nickname: player.nickname,
+    nickname: publicNickname(player.nickname),
     unlockedLevel: player.unlocked_level,
     records,
     topLevel: player.top_level,
@@ -145,7 +140,7 @@ export async function readRanking() {
   );
   return rows.map((row, index) => ({
     rank: index + 1,
-    nickname: row.nickname,
+    nickname: publicNickname(row.nickname),
     topLevel: row.top_level,
     totalSeconds: row.total_seconds,
   }));

@@ -39,6 +39,19 @@ void main() {
     expect(ranking.profile!.rank, 1);
   });
 
+  test('retrying after a lost answer keeps the nickname', () async {
+    server.dropNextAnswer = true;
+    await expectLater(
+      ranking.register('토끼'),
+      throwsA(isA<RankingException>()),
+    );
+    expect(ranking.isRegistered, isFalse);
+
+    final code = await ranking.register('토끼');
+    expect(server.players.keys, [code]);
+    expect(code, matches(r'^[2-9A-HJKMNP-TV-Z]{4}(-[2-9A-HJKMNP-TV-Z]{4}){2}$'));
+  });
+
   test('the player survives an app restart', () async {
     final code = await ranking.register('토끼');
     final reopened = RankingController(progress: progress, api: server.api);

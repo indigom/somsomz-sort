@@ -17,7 +17,14 @@ const post = (handler, body, code) =>
     }),
   );
 const me = (code) => getMe(new Request("http://localhost/api", { headers: code ? { "x-player-code": code } : {} }));
-const register = async (nickname) => (await post(postPlayer, { nickname })).json();
+let codes = 0;
+const newCode = () => `TEST-CDEF-${String(codes++).padStart(4, "0").replace(/[01]/g, (d) => (d === "0" ? "X" : "Y"))}`;
+const register = async (nickname) => {
+  const code = newCode();
+  const response = await post(postPlayer, { nickname, code });
+  assert.equal(response.status, 200);
+  return { ...(await response.json()), code };
+};
 const submit = async (code, records, unlockedLevel) =>
   (await post(postRecords, { records, unlockedLevel }, code)).json();
 const ranking = async () => (await (await getRanking(new Request("http://localhost/api"))).json()).players;
@@ -65,17 +72,45 @@ test("an exact tie goes to whoever got there first, and resubmitting keeps the p
   assert.equal((await (await me(second.code)).json()).rank, 2);
 });
 
-test("players may share a nickname without mixing records", async () => {
-  const a = await register("고양이");
-  const b = await register("고양이");
-  await submit(a.code, [{ level: 1, seconds: 30 }]);
-  assert.notEqual(a.code, b.code);
-  assert.deepEqual((await (await me(b.code)).json()).records, []);
+test("a nickname belongs to one player, however it is spelled", async () => {
+  await register("Moon Cat");
+  for (const nickname of ["Moon Cat", "moon_cat", "MOONCAT", "ｍｏｏｎ-cat"]) {
+    const response = await post(postPlayer, { nickname, code: newCode() });
+    assert.equal(response.status, 409, nickname);
+    assert.equal((await response.json()).error, "nickname_taken");
+  }
+  assert.equal((await post(postPlayer, { nickname: "Moon Cat 2", code: newCode() })).status, 200);
+});
+
+test("only one of several simultaneous registrations gets the nickname", async () => {
+  const responses = await Promise.all(
+    Array.from({ length: 5 }, () => post(postPlayer, { nickname: "동시에", code: newCode() })),
+  );
+  assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409, 409, 409, 409]);
+});
+
+test("repeating a registration with the same code returns the same player", async () => {
+  const first = await register("재시도");
+  const again = await (await post(postPlayer, { nickname: "재시도", code: first.code })).json();
+  assert.equal(again.id, first.id);
+});
+
+test("registration needs a well-formed code", async () => {
+  for (const code of [undefined, "", "1234", "OOOO-OOOO-OOOO", 12]) {
+    assert.equal((await post(postPlayer, { nickname: "코드", code })).status, 400, String(code));
+  }
+});
+
+test("a registered name that the filter blocks later is hidden", async () => {
+  const { code } = await register("나중금지");
+  await submit(code, [{ level: 1, seconds: 30 }]);
+  await sql("update players set nickname = '시발'");
+  assert.equal((await ranking())[0].nickname, "익명");
+  assert.equal((await (await me(code)).json()).nickname, "익명");
 });
 
 test("the recovery code is stored only as a hash and restores loosely typed input", async () => {
   const { code, id } = await register("복구");
-  assert.match(code, /^[2-9A-HJKMNP-TV-Z]{4}(-[2-9A-HJKMNP-TV-Z]{4}){2}$/);
   const stored = JSON.stringify(await sql("select * from players"));
   assert.ok(!stored.includes(code) && !stored.includes(code.replaceAll("-", "")));
   const restored = await (await me(` ${code.toLowerCase().replaceAll("-", " ")} `.trim())).json();
@@ -129,17 +164,17 @@ test("ignores impossible records and keeps the valid ones", async () => {
 });
 
 test("validates nicknames", async () => {
-  for (const nickname of ["", "a", "a".repeat(13), "<b>x</b>", "줄\u0000바꿈", 12, undefined]) {
-    assert.equal((await post(postPlayer, { nickname })).status, 400, String(nickname));
+  for (const nickname of ["", "a", "a".repeat(13), "<b>x</b>", "줄\u0000바꿈", "\u3164\u3164", 12, undefined]) {
+    assert.equal((await post(postPlayer, { nickname, code: newCode() })).status, 400, String(nickname));
   }
   assert.equal((await register("  별  토끼 ")).nickname, "별 토끼");
 });
 
 test("caps how many players can be created per hour", async () => {
   await sql(
-    `insert into players (id, nickname, code_hash)
-     select gen_random_uuid(), 'x', n::text from generate_series(1, $1::int) n`,
+    `insert into players (id, nickname, nickname_key, code_hash)
+     select gen_random_uuid(), 'x', n::text, n::text from generate_series(1, $1::int) n`,
     [MAX_NEW_PLAYERS_PER_HOUR],
   );
-  assert.equal((await post(postPlayer, { nickname: "초과" })).status, 429);
+  assert.equal((await post(postPlayer, { nickname: "초과", code: newCode() })).status, 429);
 });

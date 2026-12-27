@@ -68,6 +68,8 @@ class RankingException implements Exception {
   String get message => switch (code) {
         'offline' => '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
         'invalid_nickname' => '닉네임은 2~12자의 글자, 숫자, 공백, - _ 만 쓸 수 있습니다.',
+        'nickname_taken' => '이미 사용 중인 닉네임입니다. 다른 이름을 써 주세요.',
+        'blocked_nickname' => '사용할 수 없는 닉네임입니다. 다른 이름을 써 주세요.',
         'unknown_code' => '복구 코드를 찾을 수 없습니다. 다시 확인해 주세요.',
         'too_many_players' => '지금 등록이 몰리고 있습니다. 잠시 후 다시 시도해 주세요.',
         _ => '문제가 생겼습니다. 잠시 후 다시 시도해 주세요.',
@@ -96,16 +98,17 @@ class RankingApi {
     ];
   }
 
-  /// Creates a player and returns the recovery code, which the server cannot
-  /// show again.
-  Future<({String nickname, String code})> register(String nickname) async {
+  /// Creates a player who owns [code], and returns the nickname as saved.
+  /// Safe to repeat with the same arguments.
+  Future<String> register({
+    required String nickname,
+    required String code,
+  }) async {
     final json = await _send('POST', '/api/players', body: {
       'nickname': nickname,
+      'code': code,
     });
-    return (
-      nickname: json['nickname'] as String,
-      code: json['code'] as String,
-    );
+    return json['nickname'] as String;
   }
 
   Future<PlayerProfile> fetchProfile(String code) async {

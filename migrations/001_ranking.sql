@@ -1,6 +1,8 @@
 create table players (
   id uuid primary key,
   nickname text not null,
+  -- Normalized nickname, so names that look the same cannot both exist.
+  nickname_key text not null unique,
   -- SHA-256 of the recovery code. The code itself is never stored.
   code_hash text not null unique,
   unlocked_level integer not null default 1,

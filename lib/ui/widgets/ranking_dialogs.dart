@@ -244,7 +244,7 @@ class _RecoveryCodeDialogState extends State<_RecoveryCodeDialog> {
           ],
           const SizedBox(height: 12),
           Text(
-            '코드를 잃어버리면 다시 찾아드릴 수 없습니다. 이 코드를 아는 사람은 내 기록을 쓸 수 있으니 다른 사람에게 보여주지 마세요.',
+            '코드를 잃어버리면 기록을 되찾을 수 없고, 같은 닉네임도 다시 쓸 수 없습니다. 이 코드를 아는 사람은 내 기록을 쓸 수 있으니 다른 사람에게 보여주지 마세요.',
             style: TextStyle(
               color: MagicSortTheme.starlight.withValues(alpha: 0.75),
               fontSize: 13,

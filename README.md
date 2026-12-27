@@ -51,4 +51,6 @@ npm run dev -- /tmp/web 8790               # game and API on http://127.0.0.1:87
 
 Without `DATABASE_URL` the data lives in memory and is gone after a restart. The published app gets its own Postgres, and `npm run build` applies new migrations to it. The server stores only a hash of each recovery code, so a lost code cannot be looked up.
 
+Each nickname belongs to one player; case, spaces, `-` and `_` do not make a name different. Blocked words are in `server/blocked-words.js`. Adding a word there also shows matching registered names as `익명` after the next publish.
+
 The published site is the committed `public/` folder, so client changes go live only after it is rebuilt.

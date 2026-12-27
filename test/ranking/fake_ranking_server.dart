@@ -18,6 +18,9 @@ class FakePlayer {
 class FakeRankingServer {
   final Map<String, FakePlayer> players = {};
   bool offline = false;
+
+  /// Handles the next request but loses the answer.
+  bool dropNextAnswer = false;
   int requests = 0;
 
   /// Runs before a records upload is answered.
@@ -29,6 +32,15 @@ class FakeRankingServer {
       );
 
   Future<http.Response> _handle(http.Request request) async {
+    final response = await _answer(request);
+    if (dropNextAnswer) {
+      dropNextAnswer = false;
+      throw http.ClientException('connection lost');
+    }
+    return response;
+  }
+
+  Future<http.Response> _answer(http.Request request) async {
     requests++;
     if (offline) throw http.ClientException('offline');
     switch (request.url.path) {
@@ -46,11 +58,15 @@ class FakeRankingServer {
           ],
         });
       case '/api/players':
-        final nickname = jsonDecode(request.body)['nickname'] as String;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final nickname = body['nickname'] as String;
+        final code = body['code'] as String;
         if (nickname.length < 2) return _json({'error': 'invalid_nickname'}, 400);
-        final code = 'AAAA-BBBB-CCC${players.length + 2}';
-        players[code] = FakePlayer(nickname);
-        return _json({'id': code, 'nickname': nickname, 'code': code});
+        final taken = players.entries
+            .any((e) => e.value.nickname == nickname && e.key != code);
+        if (taken) return _json({'error': 'nickname_taken'}, 409);
+        players.putIfAbsent(code, () => FakePlayer(nickname));
+        return _json({'id': code, 'nickname': nickname});
     }
     final player = players[request.headers['x-player-code']?.toUpperCase()];
     if (player == null) return _json({'error': 'unknown_code'}, 401);

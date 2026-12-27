@@ -63,6 +63,22 @@ void main() {
     expect(find.text('토끼 (나)'), findsOneWidget);
   });
 
+  testWidgets('a taken nickname can be corrected', (tester) async {
+    server.players['K7QF-29MX-TR4W'] = FakePlayer('고양이');
+    await open(tester);
+    await tester.tap(find.text('닉네임 등록'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '고양이');
+    await tester.tap(find.text('등록'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('이미 사용 중인 닉네임'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '고양이2');
+    await tester.tap(find.text('등록'));
+    await tester.pumpAndSettle();
+    expect(find.text('복구 코드를 저장하세요'), findsOneWidget);
+  });
+
   testWidgets('restores with a code', (tester) async {
     server.players['K7QF-29MX-TR4W'] =
         FakePlayer('고양이', unlockedLevel: 9, best: {1: 30});

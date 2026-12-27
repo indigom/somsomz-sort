@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +19,9 @@ class RankingController extends ChangeNotifier {
   })  : _progress = progress,
         _api = api ?? RankingApi();
 
+  // No 0/O, 1/I/L or U, so a handwritten code reads back unambiguously.
+  static const _codeAlphabet = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
+
   static const _keyCode = 'magic_sort_player_code';
   static const _keyNickname = 'magic_sort_player_nickname';
 
@@ -36,6 +40,10 @@ class RankingController extends ChangeNotifier {
   bool _refreshAgain = false;
   Future<void>? _syncing;
   bool _syncAgain = false;
+
+  /// Kept until the server answers. If only the answer was lost, trying again
+  /// with the same code finds the player that was already created.
+  ({String nickname, String code})? _pendingRegistration;
 
   /// While the device changes hands, nothing may be uploaded: the stored
   /// progress and the code can belong to different players.
@@ -85,11 +93,17 @@ class RankingController extends ChangeNotifier {
 
   /// Creates a player and returns its recovery code.
   Future<String> register(String nickname) async {
-    final created = await _api.register(nickname);
-    await _saveIdentity(created.code, created.nickname);
+    var pending = _pendingRegistration;
+    if (pending == null || pending.nickname != nickname) {
+      pending = (nickname: nickname, code: _newCode());
+      _pendingRegistration = pending;
+    }
+    final saved = await _api.register(nickname: nickname, code: pending.code);
+    await _saveIdentity(pending.code, saved);
+    _pendingRegistration = null;
     notifyListeners();
     unawaited(refresh());
-    return created.code;
+    return pending.code;
   }
 
   /// Continues as the player who owns [code].
@@ -166,6 +180,14 @@ class RankingController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyCode, code);
     await prefs.setString(_keyNickname, nickname);
+  }
+
+  static String _newCode() {
+    final random = Random.secure();
+    return _formatCode([
+      for (var i = 0; i < 12; i++)
+        _codeAlphabet[random.nextInt(_codeAlphabet.length)],
+    ].join());
   }
 
   static String _formatCode(String input) {
