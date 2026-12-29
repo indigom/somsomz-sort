@@ -72,6 +72,11 @@ flutter:
     # Full-screen space backdrop (BackgroundArt.bundled).
     - assets/background/
 
+  fonts:
+    - family: Lemon
+      fonts:
+        - asset: assets/fonts/Lemon-Regular.ttf
+
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
   # Example (optional @2x/@3x):
