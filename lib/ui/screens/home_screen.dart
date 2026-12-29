@@ -2,76 +2,111 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/game_controller.dart';
-import '../../game/models/character_type.dart';
-import '../theme.dart';
-import '../widgets/character_widget.dart';
-import '../widgets/space_background.dart';
+import '../assets/title_art.dart';
 import 'level_select_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  static const startButtonKey = Key('home-start-button');
+  static const startIdleKey = Key('home-start-idle');
+  static const startPressedKey = Key('home-start-pressed');
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _pressed = false;
+
+  void _setPressed(bool pressed) {
+    if (_pressed == pressed) return;
+    setState(() => _pressed = pressed);
+  }
+
+  void _openLevelSelect() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const LevelSelectScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final ready = context.watch<GameController>().isReady;
 
     return Scaffold(
-      body: SpaceBackground(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: Column(
-              children: [
-                const Spacer(flex: 2),
-                // Show bundled hat art immediately (not the old emoji chip look).
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final type in CharacterType.values)
-                      CharacterWidget(type: type, size: 44),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Magic Sort',
-                  style: TextStyle(
-                    fontSize: 40,
-                    fontWeight: FontWeight.w800,
-                    color: MagicSortTheme.starlight,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  '추락한 우주인들을 종류별로 모아\n로켓에 실어 보내세요!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: MagicSortTheme.starlight.withValues(alpha: 0.85),
-                    fontSize: 15,
-                    height: 1.45,
-                  ),
-                ),
-                const Spacer(flex: 2),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: !ready
-                        ? null
-                        : () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const LevelSelectScreen(),
-                              ),
-                            );
-                          },
-                    child: const Text('시작하기'),
-                  ),
-                ),
-                const SizedBox(height: 40),
-              ],
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: Color(0xFF1A0B3A)),
+          Positioned.fill(
+            child: Image.asset(
+              TitleArt.background,
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              filterQuality: FilterQuality.medium,
             ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SafeArea(
+              minimum: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _StartButton(
+                  pressed: _pressed,
+                  enabled: ready,
+                  onPressedChanged: _setPressed,
+                  onReleased: _openLevelSelect,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StartButton extends StatelessWidget {
+  const _StartButton({
+    required this.pressed,
+    required this.enabled,
+    required this.onPressedChanged,
+    required this.onReleased,
+  });
+
+  final bool pressed;
+  final bool enabled;
+  final ValueChanged<bool> onPressedChanged;
+  final VoidCallback onReleased;
+
+  @override
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    // Keep the pill readable on a narrow phone without covering the rocket.
+    final width = (screenWidth * 0.72).clamp(220.0, 300.0);
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: 'START',
+      child: GestureDetector(
+        key: HomeScreen.startButtonKey,
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => onPressedChanged(true) : null,
+        onTapCancel: enabled ? () => onPressedChanged(false) : null,
+        onTapUp: enabled ? (_) => onPressedChanged(false) : null,
+        onTap: enabled ? onReleased : null,
+        child: SizedBox(
+          width: width,
+          height: width / TitleArt.startAspectRatio,
+          child: Image.asset(
+            pressed ? TitleArt.startPressed : TitleArt.startIdle,
+            key: pressed ? HomeScreen.startPressedKey : HomeScreen.startIdleKey,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
+            gaplessPlayback: true,
           ),
         ),
       ),

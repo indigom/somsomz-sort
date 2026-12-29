@@ -61,7 +61,7 @@ void main() {
     });
   }
 
-  testWidgets('home and game use SpaceBackground', (tester) async {
+  testWidgets('home shows title art and game uses SpaceBackground', (tester) async {
     final controller = GameController(
       progressStore: ProgressStore(),
       sfx: Sfx.silent(),
@@ -94,7 +94,7 @@ void main() {
     });
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byType(SpaceBackground), findsOneWidget);
+    expect(find.byKey(HomeScreen.startButtonKey), findsOneWidget);
     await saveFrame(tester, homeKey, 'background-home');
 
     controller.debugLoadState(

@@ -71,6 +71,8 @@ flutter:
     - assets/audio/
     # Full-screen space backdrop (BackgroundArt.bundled).
     - assets/background/
+    # Title screen backdrop and START button art.
+    - assets/title/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
