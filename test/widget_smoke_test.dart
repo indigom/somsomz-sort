@@ -41,6 +41,13 @@ void main() {
     expect(find.text('시작하기'), findsNothing);
     expect(find.text('랭킹'), findsOneWidget);
 
+    final rankingRect = tester.getRect(find.byKey(HomeScreen.rankingButtonKey));
+    final startRect = tester.getRect(find.byKey(HomeScreen.startButtonKey));
+    final screen = tester.getSize(find.byType(HomeScreen));
+    expect(rankingRect.center.dx, greaterThan(screen.width / 2));
+    expect(rankingRect.bottom, lessThan(startRect.top));
+    expect(rankingRect.overlaps(startRect), isFalse);
+
     final gesture = await tester.startGesture(
       tester.getCenter(find.byKey(HomeScreen.startButtonKey)),
     );

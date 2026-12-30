@@ -56,10 +56,10 @@ class _HomeScreenState extends State<HomeScreen> {
               filterQuality: FilterQuality.medium,
             ),
           ),
-          // Top-left starfield is empty on the title art, so a small control
-          // stays clear of the logo and the START button.
+          // Top-right corner: small control stays clear of the centered logo
+          // and the START button at the bottom.
           Align(
-            alignment: Alignment.topLeft,
+            alignment: Alignment.topRight,
             child: SafeArea(
               minimum: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: _RankingButton(
