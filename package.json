@@ -1,0 +1,17 @@
+{
+  "name": "magic-sort-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/migrate.mjs",
+    "dev": "node scripts/dev-server.mjs",
+    "test": "node --test test_server/*.test.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "pg": "^8.23.1"
+  }
+}

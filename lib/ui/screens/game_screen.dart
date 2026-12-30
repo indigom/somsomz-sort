@@ -190,6 +190,7 @@ class _GameScreenState extends State<GameScreen> {
       unawaited(controller.sfx.playMissionSuccess());
       showSuccessDialog(
         context: context,
+        clearSeconds: state.elapsedSeconds,
         onReplay: () {
           _handledOutcome = null;
           controller.restartLevel();

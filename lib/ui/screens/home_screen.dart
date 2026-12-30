@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets/character_widget.dart';
 import '../widgets/space_background.dart';
 import 'level_select_screen.dart';
+import 'ranking_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -67,6 +68,35 @@ class HomeScreen extends StatelessWidget {
                             );
                           },
                     child: const Text('시작하기'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: !ready
+                        ? null
+                        : () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const RankingScreen(),
+                              ),
+                            );
+                          },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: MagicSortTheme.starlight,
+                      side: const BorderSide(color: Colors.white38),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    icon: const Icon(Icons.emoji_events_outlined, size: 20),
+                    label: const Text('랭킹'),
                   ),
                 ),
                 const SizedBox(height: 40),
