@@ -72,6 +72,8 @@ flutter:
     - assets/audio/
     # Full-screen space backdrop (BackgroundArt.bundled).
     - assets/background/
+    # Title screen backdrop and START button art.
+    - assets/title/
 
   fonts:
     - family: Lemon
