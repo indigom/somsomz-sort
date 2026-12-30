@@ -93,15 +93,16 @@ class _GameScreenState extends State<GameScreen> {
                         icon: const Icon(Icons.arrow_back),
                         color: MagicSortTheme.starlight,
                       ),
-                      Text(
-                        '레벨 ${state.level}',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: MagicSortTheme.starlight,
+                      Flexible(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: _LevelLabel(level: state.level),
+                          ),
                         ),
                       ),
-                      const Spacer(),
                       _TimerChip(
                         label: '$mm:$ss',
                         danger: state.villainProgress > 0.75,
@@ -190,6 +191,7 @@ class _GameScreenState extends State<GameScreen> {
       unawaited(controller.sfx.playMissionSuccess());
       showSuccessDialog(
         context: context,
+        clearSeconds: state.elapsedSeconds,
         onReplay: () {
           _handledOutcome = null;
           controller.restartLevel();
@@ -472,6 +474,44 @@ class _PlayfieldState extends State<_Playfield> {
     final contentTop = anchor.origin.dy + outerPad;
     final grabY = contentTop + stack.centerYFromContentTop(fill - 1, fill);
     return Offset(anchor.center.dx, grabY);
+  }
+}
+
+class _LevelLabel extends StatelessWidget {
+  const _LevelLabel({required this.level});
+
+  final int level;
+
+  static const _fillStyle = TextStyle(
+    fontFamily: 'Lemon',
+    fontSize: 20,
+    color: Colors.white,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final label = 'Level $level';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Lemon',
+              fontSize: 20,
+              foreground: Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 8
+                ..strokeJoin = StrokeJoin.round
+                ..color = const Color(0xFFFF8C8C),
+            ),
+          ),
+          Text(label, style: _fillStyle),
+        ],
+      ),
+    );
   }
 }
 

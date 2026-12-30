@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'controllers/game_controller.dart';
+import 'game/progress/progress_store.dart';
+import 'ranking/ranking_controller.dart';
 import 'ui/assets/character_art.dart';
 import 'ui/assets/villain_art.dart';
 import 'ui/screens/home_screen.dart';
@@ -21,12 +23,23 @@ Future<void> main() async {
     ),
   );
 
-  final controller = GameController();
+  final progress = ProgressStore();
+  final controller = GameController(progressStore: progress);
   await controller.init();
 
+  final ranking = RankingController(
+    progress: progress,
+    onProgressChanged: controller.reloadProgress,
+  );
+  await ranking.init();
+  controller.onProgressSaved = ranking.syncInBackground;
+
   runApp(
-    ChangeNotifierProvider.value(
-      value: controller,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: controller),
+        ChangeNotifierProvider.value(value: ranking),
+      ],
       child: const MagicSortApp(),
     ),
   );

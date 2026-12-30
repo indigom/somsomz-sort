@@ -69,6 +69,9 @@ class GameController extends ChangeNotifier {
   final ProgressStore _progress;
   final Sfx _sfx;
 
+  /// Called after a clear has been saved on this device.
+  VoidCallback? onProgressSaved;
+
   GameState? _state;
   UndoSnapshot? _undoSnapshot;
   Timer? _timer;
@@ -164,6 +167,12 @@ class GameController extends ChangeNotifier {
     _soundEnabled = await _progress.loadSoundEnabled();
     _sfx.soundEnabled = _soundEnabled;
     _loaded = true;
+    notifyListeners();
+  }
+
+  /// Picks up progress that was written to the store from outside.
+  Future<void> reloadProgress() async {
+    _maxUnlocked = await _progress.loadMaxUnlocked();
     notifyListeners();
   }
 
@@ -465,11 +474,15 @@ class GameController extends ChangeNotifier {
   }
 
   Future<void> onLevelCleared() async {
-    final level = _state?.level ?? 1;
+    final cleared = _state;
+    final level = cleared?.level ?? 1;
     final unlock = (level + 1).clamp(1, LevelConfig.totalLevels);
     await _progress.unlockThrough(unlock);
-    _maxUnlocked = await _progress.loadMaxUnlocked();
-    notifyListeners();
+    if (cleared != null) {
+      await _progress.mergeBestSeconds({level: cleared.elapsedSeconds});
+    }
+    await reloadProgress();
+    onProgressSaved?.call();
   }
 
   void disposeController() {
