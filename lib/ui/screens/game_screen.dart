@@ -21,6 +21,7 @@ import '../widgets/character_jump_overlay.dart';
 import '../widgets/crane_overlay.dart';
 import '../widgets/game_dialogs.dart';
 import '../widgets/rocket_panel.dart';
+import '../widgets/sound_toggle_button.dart';
 import '../widgets/space_background.dart';
 
 class GameScreen extends StatefulWidget {
@@ -107,16 +108,7 @@ class _GameScreenState extends State<GameScreen> {
                         label: '$mm:$ss',
                         danger: state.villainProgress > 0.75,
                       ),
-                      IconButton(
-                        tooltip: controller.soundEnabled ? '소리 끄기' : '소리 켜기',
-                        onPressed: controller.toggleSound,
-                        icon: Icon(
-                          controller.soundEnabled
-                              ? Icons.volume_up_rounded
-                              : Icons.volume_off_rounded,
-                          color: MagicSortTheme.starlight,
-                        ),
-                      ),
+                      const SoundToggleButton(),
                     ],
                   ),
                 ),
@@ -403,8 +395,6 @@ class _PlayfieldState extends State<_Playfield> {
                   key: widget.rocketKey,
                   level: state.level,
                   width: split.rocketWidth,
-                  loadedCount: state.loadedCount,
-                  targetCount: state.targetLoadCount,
                   villainProgress: state.villainProgress,
                   // Fly off only after the last haul finishes + short beat
                   // (controller sets isWon then). Pending-win alone keeps
@@ -503,7 +493,7 @@ class _LevelLabel extends StatelessWidget {
               fontSize: 20,
               foreground: Paint()
                 ..style = PaintingStyle.stroke
-                ..strokeWidth = 8
+                ..strokeWidth = 5
                 ..strokeJoin = StrokeJoin.round
                 ..color = const Color(0xFFFF8C8C),
             ),

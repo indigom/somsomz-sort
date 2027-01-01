@@ -6,6 +6,7 @@ import 'package:magic_sort/ranking/ranking_controller.dart';
 import 'package:magic_sort/ui/audio/sfx.dart';
 import 'package:magic_sort/ui/screens/home_screen.dart';
 import 'package:magic_sort/ui/screens/ranking_screen.dart';
+import 'package:magic_sort/ui/widgets/sound_toggle_button.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,8 +39,15 @@ void main() {
     expect(find.byKey(HomeScreen.startButtonKey), findsOneWidget);
     expect(find.byKey(HomeScreen.startIdleKey), findsOneWidget);
     expect(find.byKey(HomeScreen.rankingButtonKey), findsOneWidget);
+    expect(find.byKey(SoundToggleButton.buttonKey), findsOneWidget);
+    expect(find.byTooltip('소리 끄기'), findsOneWidget);
     expect(find.text('시작하기'), findsNothing);
     expect(find.text('랭킹'), findsOneWidget);
+
+    await tester.tap(find.byKey(SoundToggleButton.buttonKey));
+    await tester.pumpAndSettle();
+    expect(controller.soundEnabled, isFalse);
+    expect(find.byTooltip('소리 켜기'), findsOneWidget);
 
     final rankingRect = tester.getRect(find.byKey(HomeScreen.rankingButtonKey));
     final startRect = tester.getRect(find.byKey(HomeScreen.startButtonKey));

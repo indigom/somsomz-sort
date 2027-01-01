@@ -21,6 +21,7 @@ class Sfx {
   static const choiceAsset = 'audio/choice.mp3';
   static const collectFailAsset = 'audio/collect_fail.mp3';
   static const collectSuccessAsset = 'audio/collect_success.mp3';
+  static const collectAttachAsset = 'audio/collect_attach.mp3';
   static const craneMovementAsset = 'audio/crane_movement.mp3';
   static const missionFailedAsset = 'audio/mission_failed.mp3';
   static const missionSuccessAsset = 'audio/mission_success.mp3';
@@ -84,6 +85,9 @@ class Sfx {
 
   Future<void> playCollectSuccess() =>
       _playCue('collect-success', collectSuccessAsset);
+
+  Future<void> playCollectAttach() =>
+      _playCue('collect-attach', collectAttachAsset);
 
   Future<void> playCraneMovement() =>
       _playCue('crane-movement', craneMovementAsset);

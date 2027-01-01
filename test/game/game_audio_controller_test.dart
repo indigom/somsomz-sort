@@ -19,6 +19,7 @@ void main() {
       Sfx.choiceAsset,
       Sfx.collectFailAsset,
       Sfx.collectSuccessAsset,
+      Sfx.collectAttachAsset,
       Sfx.craneMovementAsset,
       Sfx.missionFailedAsset,
       Sfx.missionSuccessAsset,
@@ -80,6 +81,7 @@ void main() {
     controller.tapCapsule(0);
     // Success cue fires when the pour seals the tube, before the jump ends.
     expect(sfx.played, contains('collect-success'));
+    expect(sfx.played, isNot(contains('collect-attach')));
     expect(controller.state!.capsules[0].isComplete, isTrue);
 
     controller.completeCharacterJump();
