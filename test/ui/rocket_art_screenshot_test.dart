@@ -79,8 +79,6 @@ void main() {
               child: const RocketPanel(
                 level: 1,
                 width: 130,
-                loadedCount: 1,
-                targetCount: 3,
                 villainProgress: 0.2,
                 launching: false,
                 art: RocketArt.bundled,
@@ -111,8 +109,6 @@ void main() {
               child: const RocketPanel(
                 level: 50,
                 width: 130,
-                loadedCount: 3,
-                targetCount: 3,
                 villainProgress: 0.1,
                 launching: false,
                 art: RocketArt.bundled,
@@ -137,8 +133,6 @@ void main() {
               child: const RocketPanel(
                 level: 100,
                 width: 130,
-                loadedCount: 3,
-                targetCount: 3,
                 villainProgress: 0.1,
                 launching: true,
                 art: RocketArt.bundled,

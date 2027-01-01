@@ -98,8 +98,6 @@ void main() {
                         child: RocketPanel(
                           level: state.level,
                           width: 130,
-                          loadedCount: state.loadedCount,
-                          targetCount: state.targetLoadCount,
                           villainProgress: 0.12,
                           launching: state.isWon,
                           art: RocketArt.bundled,

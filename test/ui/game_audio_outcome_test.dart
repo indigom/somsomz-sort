@@ -88,4 +88,51 @@ void main() {
     expect(sfx.played, contains('mission-failed'));
     expect(find.text('실패'), findsOneWidget);
   });
+
+  testWidgets('incomplete same-type pour plays attach, not collect success',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final sfx = Sfx.silent();
+    final controller = GameController(
+      progressStore: ProgressStore(),
+      sfx: sfx,
+    );
+    addTearDown(controller.disposeController);
+    await controller.init();
+    await controller.noteUserGesture();
+    controller.debugLoadState(
+      const GameState(
+        level: 1,
+        capsules: [
+          Capsule(characters: [CharacterType.aqua]),
+          Capsule(characters: [CharacterType.aqua, CharacterType.aqua]),
+          Capsule(),
+        ],
+        timerSecondsRemaining: 60,
+        timerSecondsTotal: 60,
+        loadedCount: 0,
+        targetLoadCount: 1,
+        undoAvailable: true,
+      ),
+    );
+
+    await _pumpOutcome(tester, controller);
+    expect(find.textContaining('/'), findsNothing);
+
+    controller.tapCapsule(1);
+    controller.tapCapsule(0);
+    await tester.pump();
+    expect(sfx.played, contains('collect-attach'));
+    expect(sfx.played, isNot(contains('collect-success')));
+
+    await tester.tap(find.byTooltip('소리 끄기'));
+    await tester.pump();
+    expect(controller.soundEnabled, isFalse);
+
+    controller.completeCharacterJump();
+    sfx.played.clear();
+    controller.tapCapsule(0);
+    controller.tapCapsule(1);
+    expect(sfx.played, isEmpty);
+  });
 }

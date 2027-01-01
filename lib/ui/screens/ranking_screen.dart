@@ -8,6 +8,7 @@ import '../../ranking/ranking_api.dart';
 import '../../ranking/ranking_controller.dart';
 import '../theme.dart';
 import '../widgets/ranking_dialogs.dart';
+import '../widgets/sound_toggle_button.dart';
 import '../widgets/space_background.dart';
 
 class RankingScreen extends StatefulWidget {
@@ -61,6 +62,7 @@ class _RankingScreenState extends State<RankingScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
+          const SoundToggleButton(),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: '새로고침',
@@ -71,50 +73,47 @@ class _RankingScreenState extends State<RankingScreen> {
       body: SpaceBackground(
         child: SafeArea(
           child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: ranking.isRegistered
-                        ? _MyCard(
-                            ranking: ranking,
-                            onShowCode: () => showRecoveryCodeDialog(
-                              context,
-                              code: ranking.recoveryCode!,
-                            ),
-                            onRestore: _restore,
-                          )
-                        : _JoinCard(
-                            onRegister: _register,
-                            onRestore: _restore,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: ranking.isRegistered
+                      ? _MyCard(
+                          ranking: ranking,
+                          onShowCode: () => showRecoveryCodeDialog(
+                            context,
+                            code: ranking.recoveryCode!,
                           ),
+                          onRestore: _restore,
+                        )
+                      : _JoinCard(
+                          onRegister: _register,
+                          onRestore: _restore,
+                        ),
+                ),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: MagicSortTheme.spaceNavy.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Text(
-                      '높은 레벨 우선, 같은 레벨은 최고 기록 합계가 짧은 순\n'
-                      '기록이 없는 레벨은 제한 시간으로 계산합니다.',
-                      style: TextStyle(
-                        color: MagicSortTheme.starlight,
-                        fontSize: 12,
-                        height: 1.45,
-                      ),
+                  decoration: BoxDecoration(
+                    color: MagicSortTheme.spaceNavy.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    '높은 레벨 우선, 같은 레벨은 최고 기록 합계가 짧은 순\n'
+                    '기록이 없는 레벨은 제한 시간으로 계산합니다.',
+                    style: TextStyle(
+                      color: MagicSortTheme.starlight,
+                      fontSize: 12,
+                      height: 1.45,
                     ),
                   ),
-                  Expanded(child: _buildList(ranking)),
-                ],
-              ),
+                ),
+                Expanded(child: _buildList(ranking)),
+              ],
             ),
           ),
         ),

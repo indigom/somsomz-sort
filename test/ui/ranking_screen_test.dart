@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:magic_sort/controllers/game_controller.dart';
 import 'package:magic_sort/game/progress/progress_store.dart';
 import 'package:magic_sort/ranking/ranking_controller.dart';
+import 'package:magic_sort/ui/audio/sfx.dart';
 import 'package:magic_sort/ui/screens/ranking_screen.dart';
 import 'package:magic_sort/ui/theme.dart';
 import 'package:provider/provider.dart';
@@ -19,9 +21,15 @@ void main() {
     addTearDown(tester.view.reset);
     final ranking = RankingController(progress: progress, api: server.api);
     await ranking.init();
+    final game = GameController(progressStore: progress, sfx: Sfx.silent());
+    addTearDown(game.disposeController);
+    await game.init();
     await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: ranking,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: game),
+          ChangeNotifierProvider.value(value: ranking),
+        ],
         child: MaterialApp(
           theme: MagicSortTheme.dark,
           home: const RankingScreen(),

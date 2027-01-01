@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../controllers/game_controller.dart';
 import '../../game/level_config.dart';
 import '../theme.dart';
+import '../widgets/sound_toggle_button.dart';
 import '../widgets/space_background.dart';
 import 'game_screen.dart';
 
@@ -24,6 +25,9 @@ class LevelSelectScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
+        actions: const [
+          SoundToggleButton(),
+        ],
       ),
       body: SpaceBackground(
         child: Column(

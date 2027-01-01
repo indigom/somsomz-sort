@@ -313,6 +313,7 @@ class GameController extends ChangeNotifier {
     final count = _engine.pourCount(current.capsules, from, index);
     if (count > 0) {
       final type = current.capsules[from].top!;
+      final targetWasEmpty = current.capsules[index].isEmpty;
       _undoSnapshot = UndoSnapshot.fromState(current);
       final next = _engine.applyMove(
         current,
@@ -323,8 +324,11 @@ class GameController extends ChangeNotifier {
         return;
       }
       // Play as soon as the pour seals the tube — not after the jump arc.
+      // Same-type attach is the incomplete stack; sealing keeps collect-success.
       if (next.capsules[index].isComplete) {
         unawaited(_sfx.playCollectSuccess());
+      } else if (!targetWasEmpty) {
+        unawaited(_sfx.playCollectAttach());
       }
       // Immediate board apply + group jump lock (duration scales with count).
       _jump = CharacterJump(

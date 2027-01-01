@@ -44,8 +44,6 @@ void main() {
                 child: RocketPanel(
                   level: 100,
                   width: 130,
-                  loadedCount: 3,
-                  targetCount: 3,
                   villainProgress: 0.15,
                   launching: launching,
                   art: RocketArt.bundled,

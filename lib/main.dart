@@ -9,6 +9,7 @@ import 'ui/assets/character_art.dart';
 import 'ui/assets/villain_art.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/portrait_app_frame.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -60,7 +61,9 @@ class MagicSortApp extends StatelessWidget {
           onPointerDown: (_) {
             context.read<GameController>().noteUserGesture();
           },
-          child: child ?? const SizedBox.shrink(),
+          child: PortraitAppFrame(
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       home: const _CharacterArtBootstrap(child: HomeScreen()),

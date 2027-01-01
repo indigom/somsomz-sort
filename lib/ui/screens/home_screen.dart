@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../controllers/game_controller.dart';
 import '../assets/title_art.dart';
 import '../theme.dart';
+import '../widgets/sound_toggle_button.dart';
 import 'level_select_screen.dart';
 import 'ranking_screen.dart';
 
@@ -56,8 +57,15 @@ class _HomeScreenState extends State<HomeScreen> {
               filterQuality: FilterQuality.medium,
             ),
           ),
-          // Top-right corner: small control stays clear of the centered logo
-          // and the START button at the bottom.
+          // Top corners: sound stays available before a level starts.
+          // Ranking stays clear of the centered logo and the START button.
+          Align(
+            alignment: Alignment.topLeft,
+            child: SafeArea(
+              minimum: const EdgeInsets.fromLTRB(4, 4, 12, 0),
+              child: const SoundToggleButton(),
+            ),
+          ),
           Align(
             alignment: Alignment.topRight,
             child: SafeArea(

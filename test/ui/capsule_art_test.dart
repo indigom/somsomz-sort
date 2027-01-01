@@ -48,6 +48,7 @@ void main() {
     expect(Sfx.choiceAsset, 'audio/choice.mp3');
     expect(Sfx.collectFailAsset, 'audio/collect_fail.mp3');
     expect(Sfx.collectSuccessAsset, 'audio/collect_success.mp3');
+    expect(Sfx.collectAttachAsset, 'audio/collect_attach.mp3');
     expect(Sfx.craneMovementAsset, 'audio/crane_movement.mp3');
     expect(Sfx.missionFailedAsset, 'audio/mission_failed.mp3');
     expect(Sfx.missionSuccessAsset, 'audio/mission_success.mp3');
